@@ -59,6 +59,8 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
   box-shadow:0 5px 15px var(--shadow);cursor:pointer;touch-action:manipulation;
   font-family:var(--zh);color:var(--ink);font-size:23px;display:flex;align-items:center;gap:14px}
 .menu:active{transform:translateY(1px)}
+.grp{font-size:16px;color:var(--muted);margin:2px 0 8px 6px}
+.grp + .menu{margin-top:0}
 .menu .mi{flex:none;width:54px;height:54px}
 .menu b{display:block;font-weight:600;line-height:1.25}
 .menu span{display:block;font-size:16px;color:var(--muted);line-height:1.35}
@@ -125,6 +127,27 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 .daylist b i{font-family:var(--zh);font-style:normal;font-weight:400;font-size:15px;color:var(--muted);margin:0 1px}
 
 /* 看鐘選時間的四個選項 */
+/* 經過時間：時刻表／「幾點開」／「烤幾分鐘」這塊資訊 */
+.info{background:var(--surface2);border:1.5px solid var(--hair);border-radius:20px;
+  padding:9px 14px;margin-bottom:9px;text-align:left}
+.info .ttl{font-size:16px;color:var(--muted);display:block;margin-bottom:2px}
+.info .big{font-family:var(--num);font-weight:700;font-size:30px;color:var(--on-color)}
+.info .big i{font-family:var(--zh);font-style:normal;font-weight:400;font-size:18px;
+  color:var(--muted);margin:0 2px}
+/* 倒推題要同時看得到期限和路程，兩個並排 */
+.info .row{display:inline-block;vertical-align:top;margin-right:22px}
+.info .row:last-child{margin-right:0}
+/* 時刻表一定要由上往下排：真的時刻表就是這樣看的，提示也是這樣講的。
+   排兩欄省高度，但「下一班」要往旁邊找，反而不像時刻表。 */
+.tt{list-style:none;padding:0;margin:0}
+.tt li{display:flex;align-items:center;gap:8px;padding:0;font-family:var(--num);
+  font-weight:700;font-size:21px;line-height:1.35;color:var(--on-color)}
+.tt li i{font-family:var(--zh);font-style:normal;font-weight:400;font-size:15px;color:var(--muted);margin:0 1px}
+.tt li s{flex:none;width:7px;height:7px;border-radius:50%;background:var(--edge);text-decoration:none}
+/* 這一關的鐘是用來讀的不是用來撥的，縮小一點，讓四個選項進得了第一屏 */
+#v-gap #clockhost{max-width:232px;margin:0 auto}
+#v-gap .info{margin-bottom:6px}
+#v-gap .choices{margin-top:6px}
 .choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
 .pick{min-height:74px;border-radius:20px;border:1.5px solid var(--hair);background:var(--surface);
   box-shadow:0 5px 15px var(--shadow);cursor:pointer;touch-action:manipulation;
@@ -177,6 +200,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 
   <!-- ============ 首頁 ============ -->
   <div id="v-home">
+    <p class="grp">先練基本功</p>
     <button class="menu" data-go="set">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
         <circle cx="30" cy="30" r="25" fill="#FFFDF5" stroke="#E4DAC8" stroke-width="2.4"/>
@@ -205,18 +229,6 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
       </svg>
       <b>看鐘選時間<span>看鐘面，選出正確的時刻</span></b>
     </button>
-    <button class="menu" data-go="story">
-      <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <circle cx="30" cy="30" r="24" fill="#FBE6B8"/>
-        <circle cx="19" cy="21" r="7" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.2"/>
-        <circle cx="41" cy="21" r="7" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.2"/>
-        <ellipse cx="30" cy="33" rx="18" ry="16.5" fill="#EFE3CF" stroke="#B9A98F" stroke-width="2.2"/>
-        <ellipse cx="30" cy="39" rx="8.5" ry="6.4" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.6"/>
-        <circle cx="24" cy="29" r="2" fill="#4A5862"/><circle cx="36" cy="29" r="2" fill="#4A5862"/>
-        <ellipse cx="30" cy="36.5" rx="2.8" ry="2.1" fill="#4A5862"/>
-      </svg>
-      <b>小熊的一天<span>陪小熊從起床走到睡覺</span></b>
-    </button>
     <button class="menu" data-go="pair">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
         <rect x="4" y="12" width="24" height="24" rx="6" fill="#FFFDF5" stroke="#E4DAC8" stroke-width="2.4"/>
@@ -229,6 +241,53 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
               font-size="11" fill="#5E6A74" text-anchor="middle" dominant-baseline="central">3:00</text>
       </svg>
       <b>時鐘配對<span>把鐘面和時刻配成一對</span></b>
+    </button>
+    <p class="grp">跟著走一趟</p>
+    <button class="menu" data-go="day">
+      <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
+        <circle cx="30" cy="30" r="24" fill="#FBE6B8"/>
+        <circle cx="19" cy="21" r="7" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.2"/>
+        <circle cx="41" cy="21" r="7" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.2"/>
+        <ellipse cx="30" cy="33" rx="18" ry="16.5" fill="#EFE3CF" stroke="#B9A98F" stroke-width="2.2"/>
+        <ellipse cx="30" cy="39" rx="8.5" ry="6.4" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.6"/>
+        <circle cx="24" cy="29" r="2" fill="#4A5862"/><circle cx="36" cy="29" r="2" fill="#4A5862"/>
+        <ellipse cx="30" cy="36.5" rx="2.8" ry="2.1" fill="#4A5862"/>
+      </svg>
+      <b>小熊的一天<span>陪小熊從起床走到睡覺</span></b>
+    </button>
+    <button class="menu" data-go="station">
+      <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
+        <rect x="9" y="10" width="42" height="22" rx="5" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
+        <path d="M15 18 h12 M15 24 h12 M33 18 h12 M33 24 h12" stroke="#BBAE97" stroke-width="2.2"
+              stroke-linecap="round"/>
+        <path d="M12 50 h36" stroke="#CBDDB9" stroke-width="3.4" stroke-linecap="round"/>
+        <rect x="16" y="35" width="28" height="13" rx="4" fill="#BDD6E6" stroke="#6E93AC" stroke-width="2.2"/>
+        <circle cx="23" cy="48" r="2.6" fill="#6E93AC"/><circle cx="37" cy="48" r="2.6" fill="#6E93AC"/>
+      </svg>
+      <b>兔子的小火車站<span>看時刻表，算還要等幾分鐘</span></b>
+    </button>
+    <button class="menu" data-go="quest">
+      <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
+        <path d="M10 14 l20 -4 l20 4 v34 l-20 4 l-20 -4 z" fill="#FBF5E8" stroke="#DED3C0"
+              stroke-width="2.4" stroke-linejoin="round"/>
+        <path d="M17 24 q8 9 16 2 q7 -5 10 4" stroke="#C9A961" stroke-width="2.4" fill="none"
+              stroke-dasharray="4 3.5" stroke-linecap="round"/>
+        <path d="M39 38 l-4 -4 M39 38 l4 -4 M39 38 l-4 4 M39 38 l4 4" stroke="#C98357"
+              stroke-width="2.6" stroke-linecap="round"/>
+      </svg>
+      <b>小狐狸的尋寶圖<span>石門幾點關，我們還有幾分鐘</span></b>
+    </button>
+    <button class="menu" data-go="market">
+      <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
+        <path d="M10 24 h40 l-4 -9 h-32 z" fill="#FACCC4" stroke="#C98B80" stroke-width="2.2"
+              stroke-linejoin="round"/>
+        <rect x="13" y="24" width="34" height="20" rx="4" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
+        <path d="M16 50 h28" stroke="#DED3C0" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="30" cy="34" r="7" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>
+        <path d="M30 30 v4 l3 2" stroke="#8C7340" stroke-width="2" fill="none"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <b>貓頭鷹的夜市<span>再過幾分鐘是幾點，算得出來嗎</span></b>
     </button>
   </div>
 
@@ -271,6 +330,23 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
     <div id="slot-note-read"></div>
     <div class="choices" id="choices"></div>
     <div class="acts"><button class="btn go hide" id="nextbtn" data-act="next">下一題</button></div>
+  </div>
+
+  <!-- ============ 經過時間（兔子的小火車站／貓頭鷹的夜市） ============ -->
+  <div id="v-gap" class="hide">
+    <div id="slot-scene-gap"></div>
+    <div class="ask">
+      <span class="count" id="gcount"></span>
+      <span class="lead" id="glead"></span>
+    </div>
+    <div class="info" id="gapinfo"></div>
+    <div id="slot-clock-gap"></div>
+    <div id="slot-note-gap"></div>
+    <div class="choices" id="gchoices"></div>
+    <div class="acts">
+      <button class="btn" id="ghintbtn" data-act="hint">給我提示</button>
+      <button class="btn go hide" id="gnextbtn" data-act="next">下一題</button>
+    </div>
   </div>
 
   <!-- ============ 時鐘配對 ============ -->
@@ -901,6 +977,46 @@ function pairHint(a, c){
    情境句也刻意寫成「小熊今天的安排」，不是在規定小孩幾點該做什麼。 */
 /* 每個區間都一定要裝得下至少一個整點，不然「整點」難度抽不出合法時刻。
    （原本上學是 7:10–7:50，裡面一個整點都沒有，會硬抽出區間外的 8:00。） */
+/* 三趟旅程共用同一套骨架：每一站在自己的時段裡隨機抽一個時刻，
+   照順序走，背景天色跟著走。差別只在題型。
+   q＝題目那一行；info＝資訊面板的抬頭。 */
+var STATION = [
+  {k:'plat',  lo: 330, hi: 400, kind:'next', s:'兔子要去外婆家。',
+   q:'下一班車是幾點', info:'今天的班次'},                              /* 05:30–06:40 */
+  {k:'bench', lo: 420, hi: 480, kind:'wait', s:'兔子坐在長椅上等。',
+   q:'還要等幾分鐘', info:'車開的時間'},                                /* 07:00–08:00 */
+  {k:'train', lo: 510, hi: 580, kind:'when', s:'車開了，窗外的風景在跑。',
+   q:'幾點到站', info:'還要坐多久'},                                    /* 08:30–09:40 */
+  {k:'out',   lo: 600, hi: 660, kind:'wait', s:'到站了，外婆來接。',
+   q:'還要等幾分鐘', info:'外婆說開飯的時間'}                           /* 10:00–11:00 */
+];
+
+var MARKET = [
+  {k:'lamp',  lo:1020, hi:1080, kind:'when', s:'貓頭鷹把攤子的燈點亮了。',
+   q:'幾點開賣', info:'再過多久開賣'},                                  /* 17:00–18:00 */
+  {k:'grill', lo:1110, hi:1170, kind:'when', s:'第一鍋章魚燒下鍋了。',
+   q:'幾點可以拿', info:'章魚燒要烤多久'},                              /* 18:30–19:30 */
+  {k:'sign',  lo:1200, hi:1260, kind:'wait', s:'客人問：幾點收攤呀？',
+   q:'還有幾分鐘', info:'收攤的時間'},                                  /* 20:00–21:00 */
+  {k:'pack',  lo:1290, hi:1350, kind:'wait', s:'最後一鍋下鍋了。',
+   q:'還要等幾分鐘', info:'最後一鍋烤好的時間'}                         /* 21:30–22:30 */
+];
+
+/* 冒險：一路上都有一個「期限」在倒數。
+   你說的「要在幾點完成、現在幾點、還有幾分鐘」就是 wait；
+   但一整趟四關都問同一件事會膩，所以中間放了 when（幾點會到）
+   和 back（最晚幾點要出發）——back 是唯一要往回算的，也是最難的一關。 */
+var QUEST = [
+  {k:'map',    lo: 780, hi: 840, kind:'wait', s:'山洞的石門會關起來。',
+   q:'還有幾分鐘', info:'石門關起來的時間'},                            /* 13:00–14:00 */
+  {k:'bridge', lo: 870, hi: 930, kind:'when', s:'前面是一座吊橋。',
+   q:'幾點走到對岸', info:'走過吊橋要多久'},                            /* 14:30–15:30 */
+  {k:'cave',   lo: 960, hi:1020, kind:'back', s:'到山洞口了。',
+   q:'最晚幾點要進去', info:'石門關起來的時間', info2:'進去拿到寶藏要多久'},  /* 16:00–17:00 */
+  {k:'home',   lo:1050, hi:1110, kind:'wait', s:'拿到寶藏了，天快黑了。',
+   q:'還有幾分鐘', info:'天黑的時間'}                                   /* 17:30–18:30 */
+];
+
 var DAY = [
   {k:'wake',  lo: 360, hi: 450, kind:'set',  s:'小熊該起床了。'},        /* 06:00–07:30 */
   {k:'bag',   lo: 420, hi: 480, kind:'read', s:'小熊出門上學了。'},      /* 07:00–08:00 */
@@ -909,11 +1025,23 @@ var DAY = [
   {k:'bath',  lo:1110, hi:1200, kind:'set',  s:'晚上，小熊要洗澡了。'},  /* 18:30–20:00 */
   {k:'moon',  lo:1230, hi:1290, kind:'read', s:'小熊要睡覺了。'}         /* 20:30–21:30 */
 ];
+
+var JOURNEY = {
+  day:     {title:'小熊的一天',     stops: DAY,     unit:'站', vb:'讀',
+            doneh:'一天走完了',     again:'再陪小熊一天'},
+  station: {title:'兔子的小火車站', stops: STATION, unit:'站', vb:'算',
+            doneh:'到外婆家了',     again:'再搭一次車'},
+  market:  {title:'貓頭鷹的夜市',   stops: MARKET,  unit:'攤', vb:'算',
+            doneh:'攤子收完了',     again:'再擺一次攤'},
+  quest:   {title:'小狐狸的尋寶圖', stops: QUEST,   unit:'關', vb:'算',
+            doneh:'寶藏拿到了',     again:'再去找一次'}
+};
 /* 結果的時間表只印 12 小時讀數的話，12 點 30 分下一列接 4 點 10 分，看起來像倒退。
    回顧一天的順序時，上午下午要標出來。 */
 function dayPart(abs){
   var m = ((abs % 1440) + 1440) % 1440;
   if (m < 300)  return '半夜';
+  if (m < 360)  return '清晨';
   if (m < 720)  return '早上';
   if (m < 780)  return '中午';
   if (m < 1080) return '下午';
@@ -945,6 +1073,212 @@ var PROP = {
           'stroke="#C9A961" stroke-width="2.2" stroke-linejoin="round"/>' +
         '<path d="M12 12 l1.6 3.6 L17 17 l-3.4 1.4 L12 22 l-1.6-3.6 L7 17 l3.4-1.4 z" fill="#DBD3E9"/>'
 };
+/* ---------- 經過時間（還要等幾分鐘／再過幾分鐘是幾點） ---------- */
+/* 「經過時間」的精度不跟著鐘面的精度走到底：1 分鐘難度要孩子算 37 分鐘，
+   考的變成心算不是讀鐘。最細就到 5 分鐘。 */
+function gapStep(){ return Math.max(S.step, 5); }
+function gapDur(maxM){
+  var gs = gapStep(), lo = Math.max(1, Math.round(10 / gs)), hi = Math.floor((maxM || 60) / gs);
+  /* 整點難度時 gs 是 60，這裡就只會是一小時。誘答不夠的問題由 fill() 解決，
+     不要在這裡放寬到兩小時——「烤 120 分鐘的章魚燒」本身就不合理，
+     而且「方向加反了」那個誘答會離答案四小時遠，變成一眼就能刪掉。 */
+  if (hi < lo) hi = lo;
+  return gs * (lo + Math.floor(Math.random() * (hi - lo + 1)));
+}
+function durHTML(d){ return d + '<i>分</i>'; }
+function durWords(d){ return d + ' 分'; }
+
+/* 這一站要問什麼，在開局的時候就決定好，中途不會變 */
+function mkGap(d, abs){
+  var gs = gapStep(), q = {kind: d.kind};
+  if (d.kind === 'next'){
+    /* 時刻表上**要有一班已經開走的**。沒有的話，孩子不用看鐘，
+       直接挑最上面那一班就對了，就不是在讀時刻表。 */
+    var back = gs * (1 + Math.floor(Math.random() * Math.max(1, Math.floor(20 / gs))));
+    var fwd  = gs * (1 + Math.floor(Math.random() * Math.max(1, Math.floor(30 / gs))));
+    var sp   = gs * Math.max(1, Math.round((20 + Math.floor(Math.random() * 21)) / gs));
+    q.tt = [abs - back, abs + fwd, abs + fwd + sp, abs + fwd + sp * 2];
+    q.ansAbs = q.tt[1];
+    q.ans = q.ansAbs % 720;
+  } else if (d.kind === 'when'){
+    q.dur = gapDur(60);
+    q.ansAbs = abs + q.dur;
+    q.ans = q.ansAbs % 720;
+  } else if (d.kind === 'back'){
+    /* 倒推：門幾點關、走過去要多久，最晚幾點要出發。
+       這是整組題裡唯一「要往回算」的，也是最容易把加減做反的一題。 */
+    q.dur = gapDur(60);
+    q.lim = abs + gapDur(60) + q.dur;            /* 期限比現在晚，倒推出來的出發時間也還沒到 */
+    q.ansAbs = q.lim - q.dur;
+    q.ans = q.ansAbs % 720;
+  } else {                                       /* wait */
+    q.dur = gapDur(60);
+    q.ansAbs = abs + q.dur;
+    q.ans = q.dur;
+  }
+  return q;
+}
+
+/* 誘答一樣不是亂湊的，每一個都對應一種真的會發生的誤解 */
+function gapChoices(s){
+  var q = s.q, now = s.abs, c = [], i;
+  function add(v){
+    if (v === q.ans) return;
+    if (q.kind === 'wait'){ if (v <= 0 || v > 240) return; }
+    else { if (v < 0 || v >= 720) return; }
+    for (i = 0; i < c.length; i++) if (c[i] === v) return;
+    c.push(v);
+  }
+  /* 補不滿就從答案往兩邊長出來。從 0 開始往上掃的話，夜市那關會補出
+     「12 點 5 分」這種誘答——不但不是誤解，還一眼就能刪掉。 */
+  function fill(){
+    /* 補的時候用比較小的格：整點難度一格 60 分，往兩邊長兩次就超出範圍了。 */
+    var fs = Math.min(gapStep(), 15);
+    for (var k = 1; c.length < 3 && k < 20; k++){
+      if (q.kind === 'wait'){ add(q.ans + k * fs); add(q.ans - k * fs); }
+      else {
+        add((q.ans + k * fs) % 720);
+        add(((q.ans - k * fs) % 720 + 720) % 720);
+      }
+    }
+  }
+  if (q.kind === 'next'){
+    /* 選項就是時刻表上的四班車：挑錯行、沒注意已經開走，都在裡面 */
+    for (i = 0; i < q.tt.length; i++) c.push(((q.tt[i] % 720) + 720) % 720);
+    return shuffle(c);
+  }
+  if (q.kind === 'back'){
+    var flip = ((q.lim + q.dur) % 720 + 720) % 720;
+    add(flip);                                   /* 該往回卻往前加了 */
+    add(q.lim % 720);                            /* 直接抄期限 */
+    add((q.ans + 60) % 720); add(((q.ans - 60) % 720 + 720) % 720);
+    add((q.ans + gapStep()) % 720); add(((q.ans - gapStep()) % 720 + 720) % 720);
+    /* 「加反了」是這一題最常見的一種，洗完牌要確定它還留在四個選項裡。
+       被切掉的話，孩子加反了會發現自己的答案不在選項上，等於被偷偷救了一次，
+       他就永遠不知道自己做反了。 */
+    c = c.filter(function(v){ return v === flip; })
+         .concat(shuffle(c.filter(function(v){ return v !== flip; })));
+    fill();
+    c = c.slice(0, 3); c.push(q.ans);
+    return shuffle(c);
+  }
+  if (q.kind === 'wait'){
+    var m1 = minOf(now), m2 = minOf(q.ansAbs);
+    add(60 - q.dur);                             /* 從後面往回數 */
+    if (m1 !== m2) add(Math.abs(m2 - m1));       /* 跨過整點時只把分針相減 */
+    add(q.dur + 60); add(q.dur - 60);            /* 多算／少算一個鐘頭 */
+    add(q.dur + gapStep()); add(q.dur - gapStep());
+    shuffle(c);
+    fill();
+  } else {
+    add((q.ans + 60) % 720); add(((q.ans - 60) % 720 + 720) % 720);
+    /* 分針加過頭卻忘了進位：6 點 50 分加 20 分算成 6 點 10 分 */
+    add(hourOf(now) * 60 + (minOf(now) + q.dur) % 60);
+    add(((now - q.dur) % 720 + 720) % 720);      /* 方向反過來 */
+    add((q.ans + gapStep()) % 720); add(((q.ans - gapStep()) % 720 + 720) % 720);
+    shuffle(c);
+    fill();
+  }
+  c = c.slice(0, 3);
+  c.push(q.ans);
+  return shuffle(c);
+}
+
+function makeGap(){
+  var st = S.story, s = st.stops[st.i], q = s.q, d = s.d, i;
+  S.t = ((s.abs % 720) + 720) % 720; S.target = -1;
+  S.used = false; S.phase = 'ask'; S.gstate = [];
+  S.gchoices = gapChoices(s);
+  $('glead').textContent = d.q;
+  $('gcount').textContent = (st.i + 1) + ' / ' + st.stops.length;
+  if (q.kind === 'next'){
+    var h = '<span class="ttl">' + d.info + '</span><ul class="tt">';
+    for (i = 0; i < q.tt.length; i++)
+      h += '<li><s></s>' + timeHTML(((q.tt[i] % 720) + 720) % 720) + '</li>';
+    $('gapinfo').innerHTML = h + '</ul>';
+  } else if (q.kind === 'wait'){
+    $('gapinfo').innerHTML = '<span class="ttl">' + d.info + '</span>' +
+      '<span class="big">' + timeHTML(q.ansAbs % 720) + '</span>';
+  } else if (q.kind === 'back'){
+    /* 倒推題要同時看得到期限和路程，兩個都在面板上 */
+    $('gapinfo').innerHTML =
+      '<span class="row"><span class="ttl">' + d.info + '</span>' +
+      '<span class="big">' + timeHTML(q.lim % 720) + '</span></span>' +
+      '<span class="row"><span class="ttl">' + d.info2 + '</span>' +
+      '<span class="big">' + q.dur + '<i>分鐘</i></span></span>';
+  } else {
+    $('gapinfo').innerHTML = '<span class="ttl">' + d.info + '</span>' +
+      '<span class="big">' + q.dur + '<i>分鐘</i></span>';
+  }
+  renderGap();
+  $('gnextbtn').classList.add('hide');
+  $('gnextbtn').disabled = false;
+  $('ghintbtn').classList.remove('hide');
+  say(q.kind === 'next' ? '先看鐘面現在幾點，再從上面往下找。'
+    : q.kind === 'back' ? '這一題要往回想：從關門的時間倒回去。'
+    : '先看鐘面現在幾點，再想長針要走多少。', false);
+  paint();
+}
+
+function renderGap(){
+  var h = '', i, kind = S.story.stops[S.story.i].q.kind;
+  for (i = 0; i < S.gchoices.length; i++){
+    var v = S.gchoices[i], g = S.gstate[i];
+    h += '<button class="pick' + (g === 'bad' ? ' bad' : '') + (g === 'win' ? ' good' : '') +
+         '" data-gi="' + i + '">' +
+         (kind === 'wait' ? durHTML(v) : timeHTML(v)) + '</button>';
+  }
+  $('gchoices').innerHTML = h;
+}
+
+/* 提示教的是「先走到整點」這個方法，不是直接報答案 */
+function gapHint(){
+  var s = S.story.stops[S.story.i], q = s.q, now = s.abs;
+  if (q.kind === 'next')
+    return '慢慢來，先看鐘面現在幾點，再從上面往下看。第一班比現在晚的車就是要搭的那一班——' +
+           '有一班已經開走了。';
+  if (q.kind === 'back'){
+    var lm = minOf(q.lim), lh = dial(hourOf(q.lim % 720));
+    if (lm === 0 || q.dur <= lm)
+      return '慢慢來，從 ' + words(q.lim % 720) + ' 往回退 ' + q.dur + ' 分，長針往回走。';
+    return '慢慢來，往回退要分兩段：先從 ' + words(q.lim % 720) + ' 退到 ' + lh + ' 點整，是 ' +
+           lm + ' 分。剩下的 ' + (q.dur - lm) + ' 分再往前一個鐘頭退。';
+  }
+  var m1 = minOf(now), toHour = (60 - m1) % 60, nh = dial((hourOf(now) + 1) % 12);
+  if (q.kind === 'wait'){
+    if (toHour === 0 || q.dur <= toHour)
+      return '慢慢來，長針從 ' + m1 + ' 分走到 ' + minOf(q.ansAbs) + ' 分，一格一格數過去。';
+    return '慢慢來，先數到整點：' + words(((now % 720) + 720) % 720) + ' 到 ' + nh + ' 點，是 ' +
+           toHour + ' 分。再從 ' + nh + ' 點數到 ' + words(q.ansAbs % 720) + '。兩段加起來。';
+  }
+  if (toHour === 0 || q.dur <= toHour)
+    return '慢慢來，長針從 ' + m1 + ' 分再往前走 ' + q.dur + ' 分，短針還在同一個數字附近。';
+  return '慢慢來，先走到整點：' + words(((now % 720) + 720) % 720) + ' 再過 ' + toHour +
+         ' 分就是 ' + nh + ' 點。剩下的 ' + (q.dur - toHour) + ' 分再往下走。';
+}
+
+function gchoose(i){
+  if (S.phase !== 'ask') return;
+  var s = S.story.stops[S.story.i], q = s.q, v = S.gchoices[i];
+  if (S.gstate[i]) return;
+  if (v === q.ans){
+    S.gstate[i] = 'win';
+    S.phase = 'ok';
+    if (!S.used && !S.sc.read){ S.solo++; S.story.solo++; }
+    renderGap();
+    $('ghintbtn').classList.add('hide');
+    $('gnextbtn').classList.remove('hide');
+    guardDouble($('gnextbtn'));
+    say('對了！' + (q.kind === 'wait' ? '要等 ' + durWords(q.ans) + '。'
+                                     : words(q.ans) + '。'), true);
+    return;
+  }
+  S.used = true;
+  S.gstate[i] = 'bad';
+  renderGap();
+  say(gapHint(), false);
+}
+
 /* 一天的天色。m 是從半夜零點算起的分鐘，兩個相鄰時刻之間做線性補間。
    全部都是淡色：夜晚是薰衣草＋淡夜藍，不是深色模式。 */
 var SKY = [
@@ -1055,6 +1389,87 @@ function arm(d, w){
            '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
 }
 
+/* 兔子：長耳朵、白一點的毛。剪影要跟小熊一眼分得出來。 */
+var RFUR = '#F7F2E7', ROUT = '#C7BAA4', REAR = '#FACCC4';
+function rHead(cx, cy, r){
+  function ear(dx, rot){
+    var ex = nn(cx + dx), ey = nn(cy - r * 1.25), px = nn(cx + dx * .6), py = nn(cy - r * .55);
+    return '<ellipse cx="' + ex + '" cy="' + ey + '" rx="' + nn(r * .25) + '" ry="' + nn(r * .78) +
+             '" fill="' + RFUR + '" stroke="' + ROUT + '" stroke-width="2" ' +
+             'transform="rotate(' + rot + ' ' + px + ' ' + py + ')"/>' +
+           '<ellipse cx="' + ex + '" cy="' + nn(cy - r * 1.2) + '" rx="' + nn(r * .11) +
+             '" ry="' + nn(r * .52) + '" fill="' + REAR + '" ' +
+             'transform="rotate(' + rot + ' ' + px + ' ' + py + ')"/>';
+  }
+  return ear(-r * .4, -14) + ear(r * .4, 14) +
+    '<ellipse cx="' + nn(cx) + '" cy="' + nn(cy) + '" rx="' + nn(r) + '" ry="' + nn(r * .9) +
+      '" fill="' + RFUR + '" stroke="' + ROUT + '" stroke-width="2"/>' +
+    '<circle cx="' + nn(cx - r * .34) + '" cy="' + nn(cy - r * .08) + '" r="' + nn(r * .12) +
+      '" fill="' + INK + '"/>' +
+    '<circle cx="' + nn(cx + r * .34) + '" cy="' + nn(cy - r * .08) + '" r="' + nn(r * .12) +
+      '" fill="' + INK + '"/>' +
+    '<path d="M' + nn(cx - r * .14) + ' ' + nn(cy + r * .2) + ' h' + nn(r * .28) + ' l' +
+      nn(-r * .14) + ' ' + nn(r * .16) + ' z" fill="#E09A92"/>' +
+    '<path d="M' + nn(cx) + ' ' + nn(cy + r * .36) + ' v' + nn(r * .14) +
+      ' M' + nn(cx) + ' ' + nn(cy + r * .5) + ' q' + nn(-r * .22) + ' ' + nn(r * .16) + ' ' +
+      nn(-r * .34) + ' 0 M' + nn(cx) + ' ' + nn(cy + r * .5) + ' q' + nn(r * .22) + ' ' +
+      nn(r * .16) + ' ' + nn(r * .34) + ' 0" stroke="' + ROUT +
+      '" stroke-width="1.7" fill="none" stroke-linecap="round"/>' +
+    '<path d="M' + nn(cx - r * .72) + ' ' + nn(cy + r * .22) + ' h' + nn(r * .3) +
+      ' M' + nn(cx + r * .42) + ' ' + nn(cy + r * .22) + ' h' + nn(r * .3) +
+      '" stroke="' + ROUT + '" stroke-width="1.4" stroke-linecap="round"/>';
+}
+
+/* 貓頭鷹：大眼睛、尖嘴、頭上兩撮毛。晚上出門，配色走夜市的紫。 */
+var OFUR = '#D9D1E8', OOUT = '#9A8FB5', OBEAK = '#FBE6B8';
+function oHead(cx, cy, r){
+  return '<path d="M' + nn(cx - r * .86) + ' ' + nn(cy - r * .5) + ' l' + nn(r * .12) + ' ' +
+           nn(-r * .5) + ' l' + nn(r * .42) + ' ' + nn(r * .3) + ' z" fill="' + OFUR +
+           '" stroke="' + OOUT + '" stroke-width="2" stroke-linejoin="round"/>' +
+         '<path d="M' + nn(cx + r * .86) + ' ' + nn(cy - r * .5) + ' l' + nn(-r * .12) + ' ' +
+           nn(-r * .5) + ' l' + nn(-r * .42) + ' ' + nn(r * .3) + ' z" fill="' + OFUR +
+           '" stroke="' + OOUT + '" stroke-width="2" stroke-linejoin="round"/>' +
+         '<ellipse cx="' + nn(cx) + '" cy="' + nn(cy) + '" rx="' + nn(r) + '" ry="' + nn(r * .95) +
+           '" fill="' + OFUR + '" stroke="' + OOUT + '" stroke-width="2"/>' +
+         '<circle cx="' + nn(cx - r * .38) + '" cy="' + nn(cy - r * .1) + '" r="' + nn(r * .32) +
+           '" fill="' + MUZ + '" stroke="' + OOUT + '" stroke-width="1.6"/>' +
+         '<circle cx="' + nn(cx + r * .38) + '" cy="' + nn(cy - r * .1) + '" r="' + nn(r * .32) +
+           '" fill="' + MUZ + '" stroke="' + OOUT + '" stroke-width="1.6"/>' +
+         '<circle cx="' + nn(cx - r * .38) + '" cy="' + nn(cy - r * .1) + '" r="' + nn(r * .15) +
+           '" fill="' + INK + '"/>' +
+         '<circle cx="' + nn(cx + r * .38) + '" cy="' + nn(cy - r * .1) + '" r="' + nn(r * .15) +
+           '" fill="' + INK + '"/>' +
+         '<path d="M' + nn(cx) + ' ' + nn(cy + r * .08) + ' l' + nn(-r * .14) + ' ' + nn(r * .2) +
+           ' h' + nn(r * .28) + ' z" fill="' + OBEAK + '" stroke="#C9A961" stroke-width="1.5" ' +
+           'stroke-linejoin="round"/>';
+}
+
+/* 小狐狸：尖耳朵、尖臉。四隻動物的剪影要兩兩分得出來——
+   圓耳（熊）、長耳（兔）、圓身大眼（貓頭鷹）、尖耳尖臉（狐狸）。 */
+var XFUR = '#F0C8A8', XOUT = '#C98357', XTIP = '#4A5862', XBIB = '#FBF5E8';
+function xHead(cx, cy, r){
+  function ear(dx){
+    return '<path d="M' + nn(cx + dx) + ' ' + nn(cy - r * .5) + ' L' + nn(cx + dx * 1.5) + ' ' +
+      nn(cy - r * 1.7) + ' L' + nn(cx + dx * .25) + ' ' + nn(cy - r * .9) + ' z" fill="' + XFUR +
+      '" stroke="' + XOUT + '" stroke-width="2" stroke-linejoin="round"/>';
+  }
+  return ear(-r * .66) + ear(r * .66) +
+    '<path d="M' + nn(cx - r) + ' ' + nn(cy - r * .35) + ' q0 ' + nn(r * .9) + ' ' + nn(r) + ' ' +
+      nn(r * 1.15) + ' q' + nn(r) + ' ' + nn(-r * .25) + ' ' + nn(r) + ' ' + nn(-r * 1.15) +
+      ' q' + nn(-r * .5) + ' ' + nn(-r * .62) + ' ' + nn(-r) + ' ' + nn(-r * .62) +
+      ' q' + nn(-r * .5) + ' 0 ' + nn(-r) + ' ' + nn(r * .62) + ' z" fill="' + XFUR +
+      '" stroke="' + XOUT + '" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M' + nn(cx - r * .45) + ' ' + nn(cy + r * .22) + ' q' + nn(r * .45) + ' ' +
+      nn(r * .72) + ' ' + nn(r * .9) + ' 0 q' + nn(-r * .45) + ' ' + nn(r * .2) + ' ' +
+      nn(-r * .9) + ' 0 z" fill="' + XBIB + '"/>' +
+    '<circle cx="' + nn(cx - r * .34) + '" cy="' + nn(cy - r * .12) + '" r="' + nn(r * .12) +
+      '" fill="' + INK + '"/>' +
+    '<circle cx="' + nn(cx + r * .34) + '" cy="' + nn(cy - r * .12) + '" r="' + nn(r * .12) +
+      '" fill="' + INK + '"/>' +
+    '<ellipse cx="' + nn(cx) + '" cy="' + nn(cy + r * .62) + '" rx="' + nn(r * .15) +
+      '" ry="' + nn(r * .11) + '" fill="' + XTIP + '"/>';
+}
+
 var SCENE = {
   /* 起床：坐在床上伸懶腰，棉被蓋在腿上，鬧鐘在響 */
   wake: '<circle cx="21" cy="30" r="12" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>' +
@@ -1131,6 +1546,184 @@ var SCENE = {
         '<path d="M58 30 q4 -4 8 -1 q-4 4 0 8 q-5 2 -8 -2" stroke="#9A8FB5" stroke-width="1.8" ' +
           'fill="none" stroke-linecap="round"/>'
 };
+/* ----- 兔子的小火車站 ----- */
+SCENE.plat = '<rect x="68" y="8" width="48" height="30" rx="4" fill="#FBF5E8" ' +
+      'stroke="#DED3C0" stroke-width="2"/>' +
+    '<path d="M74 17 h16 M74 24 h16 M74 31 h16 M96 17 h14 M96 24 h14 M96 31 h14" ' +
+      'stroke="#BBAE97" stroke-width="2" stroke-linecap="round"/>' +
+    '<path d="M88 38 v6 M2 72 h116" stroke="#DED3C0" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M2 78 h116" stroke="#CBDDB9" stroke-width="4" stroke-linecap="round"/>' +
+    arm('M30 64 L26 72') + arm('M42 64 L46 72') +
+    '<ellipse cx="36" cy="54" rx="13" ry="14" fill="' + RFUR + '" stroke="' + ROUT + '" stroke-width="2"/>' +
+    arm('M46 50 Q58 46 62 34', 4) +
+    rHead(36, 31, 13),
+
+SCENE.bench = '<path d="M2 78 h116" stroke="#CBDDB9" stroke-width="4" stroke-linecap="round"/>' +
+    '<rect x="58" y="52" width="56" height="7" rx="3" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+    '<rect x="58" y="34" width="56" height="7" rx="3" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+    '<path d="M64 59 v16 M108 59 v16" stroke="#B9A98F" stroke-width="3" stroke-linecap="round"/>' +
+    arm('M34 60 L48 60') + arm('M34 68 L46 68') +
+    '<ellipse cx="30" cy="54" rx="14" ry="13" fill="' + RFUR + '" stroke="' + ROUT + '" stroke-width="2"/>' +
+    rHead(30, 30, 14),
+
+SCENE.train = '<rect x="6" y="20" width="108" height="46" rx="10" fill="#BDD6E6" ' +
+      'stroke="#6E93AC" stroke-width="2"/>' +
+    '<rect x="14" y="27" width="40" height="26" rx="6" fill="#DCEFFA" stroke="#6E93AC" stroke-width="2"/>' +
+    '<rect x="66" y="27" width="38" height="26" rx="6" fill="#DCEFFA" stroke="#6E93AC" stroke-width="2"/>' +
+    '<path d="M70 33 q8 10 18 4 q8 -5 14 2" stroke="#9BBDD4" stroke-width="2.4" fill="none" ' +
+      'stroke-linecap="round"/>' +
+    '<path d="M6 66 h108" stroke="#6E93AC" stroke-width="2"/>' +
+    '<circle cx="28" cy="72" r="6" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+    '<circle cx="92" cy="72" r="6" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+    '<ellipse cx="34" cy="48" rx="11" ry="9" fill="' + RFUR + '" stroke="' + ROUT + '" stroke-width="2"/>' +
+    rHead(34, 34, 11),
+
+SCENE.out = '<path d="M2 78 h116" stroke="#CBDDB9" stroke-width="4" stroke-linecap="round"/>' +
+    '<path d="M6 34 l22 -16 l22 16 z" fill="#FACCC4" stroke="#C98B80" stroke-width="2" ' +
+      'stroke-linejoin="round"/>' +
+    '<rect x="10" y="34" width="36" height="40" rx="3" fill="#FBF5E8" stroke="#C98B80" stroke-width="2"/>' +
+    '<rect x="21" y="50" width="14" height="24" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8"/>' +
+    arm('M74 64 L70 76') + arm('M86 64 L90 76') +
+    '<ellipse cx="80" cy="55" rx="13" ry="13" fill="' + RFUR + '" stroke="' + ROUT + '" stroke-width="2"/>' +
+    arm('M70 52 Q60 54 58 62', 4) +
+    '<rect x="50" y="60" width="14" height="13" rx="3" fill="#CBDDB9" stroke="#7E9A6B" stroke-width="1.8"/>' +
+    rHead(80, 32, 13),
+
+/* ----- 貓頭鷹的夜市 ----- */
+SCENE.lamp = '<path d="M14 30 h92" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<ellipse cx="34" cy="40" rx="8" ry="10" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>' +
+    '<ellipse cx="86" cy="40" rx="8" ry="10" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>' +
+    '<path d="M34 30 v-2 M86 30 v-2" stroke="#C9A961" stroke-width="2"/>' +
+    '<rect x="26" y="62" width="70" height="16" rx="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+    '<ellipse cx="60" cy="56" rx="13" ry="11" fill="' + OFUR + '" stroke="' + OOUT + '" stroke-width="2"/>' +
+    oHead(60, 38, 14),
+
+SCENE.grill = '<rect x="10" y="52" width="100" height="26" rx="5" fill="#E0D4C2" ' +
+      'stroke="#B9A98F" stroke-width="2"/>' +
+    '<rect x="18" y="56" width="52" height="18" rx="4" fill="#5E6A74"/>' +
+    '<circle cx="28" cy="65" r="5" fill="#E8B987"/><circle cx="42" cy="65" r="5" fill="#E8B987"/>' +
+    '<circle cx="56" cy="65" r="5" fill="#E8B987"/>' +
+    '<path d="M28 48 q4 -7 0 -12 M44 48 q5 -8 0 -14 M58 48 q4 -7 0 -12" stroke="#D8CFC0" ' +
+      'stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+    arm('M84 56 Q74 56 68 62', 4) +
+    '<ellipse cx="92" cy="58" rx="12" ry="11" fill="' + OFUR + '" stroke="' + OOUT + '" stroke-width="2"/>' +
+    oHead(92, 40, 13),
+
+SCENE.sign = '<path d="M26 10 h68" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<path d="M44 10 v6 M76 10 v6" stroke="#B9A98F" stroke-width="2"/>' +
+    '<rect x="32" y="16" width="56" height="26" rx="5" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2"/>' +
+    '<path d="M40 25 h18 M40 33 h26 M68 25 h12" stroke="#BBAE97" stroke-width="2.2" ' +
+      'stroke-linecap="round"/>' +
+    '<rect x="16" y="62" width="88" height="16" rx="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+    arm('M46 54 Q38 50 36 42', 4) +
+    '<ellipse cx="56" cy="58" rx="13" ry="11" fill="' + OFUR + '" stroke="' + OOUT + '" stroke-width="2"/>' +
+    oHead(56, 40, 14),
+
+SCENE.pack = '<rect x="10" y="60" width="100" height="18" rx="4" fill="#E0D4C2" ' +
+      'stroke="#B9A98F" stroke-width="2"/>' +
+    '<rect x="16" y="38" width="30" height="22" rx="3" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2"/>' +
+    '<path d="M16 46 h30 M31 38 v22" stroke="#DED3C0" stroke-width="2"/>' +
+    '<rect x="50" y="46" width="24" height="14" rx="3" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2"/>' +
+    '<path d="M98 12 a11 11 0 1 0 7 20 A13 13 0 0 1 98 12 z" fill="#FBE6B8" stroke="#C9A961" ' +
+      'stroke-width="2" stroke-linejoin="round"/>' +
+    arm('M84 48 Q78 44 74 48', 4) +
+    '<ellipse cx="92" cy="52" rx="12" ry="10" fill="' + OFUR + '" stroke="' + OOUT + '" stroke-width="2"/>' +
+    oHead(92, 34, 13);
+
+/* 結果的時間表用 30px 的小圖示：整張場景縮到 30px 只會糊掉 */
+PROP.plat  = '<rect x="7" y="9" width="34" height="22" rx="3" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>' +
+  '<path d="M12 16 h11 M12 24 h11 M28 16 h9 M28 24 h9" stroke="#BBAE97" stroke-width="2.2" stroke-linecap="round"/>' +
+  '<path d="M24 31 v8 M10 41 h28" stroke="#DED3C0" stroke-width="2.6" stroke-linecap="round"/>';
+PROP.bench = '<rect x="7" y="22" width="34" height="5" rx="2.5" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+  '<rect x="7" y="11" width="34" height="5" rx="2.5" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+  '<path d="M12 27 v11 M36 27 v11" stroke="#B9A98F" stroke-width="2.6" stroke-linecap="round"/>';
+PROP.train = '<rect x="6" y="12" width="36" height="20" rx="5" fill="#BDD6E6" stroke="#6E93AC" stroke-width="2.2"/>' +
+  '<rect x="11" y="17" width="11" height="9" rx="2" fill="#DCEFFA"/>' +
+  '<rect x="26" y="17" width="11" height="9" rx="2" fill="#DCEFFA"/>' +
+  '<circle cx="15" cy="36" r="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+  '<circle cx="33" cy="36" r="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>';
+PROP.out   = '<path d="M7 22 l17 -13 l17 13 z" fill="#FACCC4" stroke="#C98B80" stroke-width="2.2" stroke-linejoin="round"/>' +
+  '<rect x="11" y="22" width="26" height="18" rx="2.5" fill="#FBF5E8" stroke="#C98B80" stroke-width="2.2"/>' +
+  '<rect x="19" y="28" width="10" height="12" rx="1.8" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8"/>';
+PROP.lamp  = '<path d="M9 13 h30" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>' +
+  '<ellipse cx="17" cy="24" rx="7" ry="9" fill="#FBE6B8" stroke="#C9A961" stroke-width="2.2"/>' +
+  '<ellipse cx="33" cy="24" rx="7" ry="9" fill="#FBE6B8" stroke="#C9A961" stroke-width="2.2"/>';
+PROP.grill = '<rect x="7" y="22" width="34" height="16" rx="3" fill="#5E6A74"/>' +
+  '<circle cx="16" cy="30" r="4.4" fill="#E8B987"/><circle cx="28" cy="30" r="4.4" fill="#E8B987"/>' +
+  '<path d="M16 17 q4 -6 0 -10 M30 17 q4 -6 0 -10" stroke="#D8CFC0" stroke-width="2.4" fill="none" stroke-linecap="round"/>';
+PROP.sign  = '<path d="M10 8 h28" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>' +
+  '<rect x="10" y="14" width="28" height="22" rx="4" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>' +
+  '<path d="M16 22 h10 M16 29 h15" stroke="#BBAE97" stroke-width="2.2" stroke-linecap="round"/>';
+PROP.pack  = '<rect x="8" y="16" width="20" height="22" rx="3" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>' +
+  '<path d="M8 24 h20 M18 16 v22" stroke="#DED3C0" stroke-width="2.2"/>' +
+  '<path d="M38 8 a9 9 0 1 0 5 16 A11 11 0 0 1 38 8 z" fill="#FBE6B8" stroke="#C9A961" stroke-width="2" stroke-linejoin="round"/>';
+
+/* ----- 小狐狸的尋寶圖 ----- */
+SCENE.map = '<path d="M2 78 h116" stroke="#CBDDB9" stroke-width="4" stroke-linecap="round"/>' +
+    '<path d="M60 26 l34 -6 v40 l-34 6 z" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2" ' +
+      'stroke-linejoin="round"/>' +
+    '<path d="M66 34 q8 8 16 2 q6 -4 8 4" stroke="#C9A961" stroke-width="2" fill="none" ' +
+      'stroke-dasharray="4 3" stroke-linecap="round"/>' +
+    '<path d="M86 48 l-4 -4 M86 48 l4 -4 M86 48 l-4 4 M86 48 l4 4" stroke="#C98357" ' +
+      'stroke-width="2.2" stroke-linecap="round"/>' +
+    arm('M28 62 L24 74') + arm('M40 62 L44 74') +
+    '<ellipse cx="34" cy="52" rx="13" ry="14" fill="' + XFUR + '" stroke="' + XOUT + '" stroke-width="2"/>' +
+    '<path d="M22 60 q-14 2 -16 14 q10 2 14 -6" fill="' + XFUR + '" stroke="' + XOUT +
+      '" stroke-width="2" stroke-linejoin="round"/>' +
+    arm('M44 50 Q54 48 58 42', 4) +
+    xHead(34, 28, 13),
+
+SCENE.bridge = '<path d="M4 40 q56 22 112 0" stroke="#B9A98F" stroke-width="2.4" fill="none"/>' +
+    '<path d="M4 64 q56 16 112 0" stroke="#B9A98F" stroke-width="3" fill="none"/>' +
+    '<path d="M14 44 v16 M32 51 v15 M50 55 v14 M68 55 v14 M86 51 v15 M104 44 v16" ' +
+      'stroke="#DED3C0" stroke-width="2"/>' +
+    '<path d="M2 40 v38 M118 40 v38" stroke="#B9A98F" stroke-width="3.4" stroke-linecap="round"/>' +
+    arm('M54 62 L50 70') + arm('M66 62 L70 70') +
+    '<ellipse cx="60" cy="52" rx="12" ry="12" fill="' + XFUR + '" stroke="' + XOUT + '" stroke-width="2"/>' +
+    '<path d="M49 58 q-13 3 -14 14 q10 1 13 -7" fill="' + XFUR + '" stroke="' + XOUT +
+      '" stroke-width="2" stroke-linejoin="round"/>' +
+    xHead(60, 30, 12),
+
+SCENE.cave = '<path d="M2 78 h116" stroke="#CBDDB9" stroke-width="4" stroke-linecap="round"/>' +
+    '<path d="M54 76 v-26 a24 24 0 0 1 48 0 v26 z" fill="#CFC3AE" stroke="#A89880" ' +
+      'stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M64 76 v-22 a14 14 0 0 1 28 0 v22 z" fill="#5E6A74"/>' +
+    '<path d="M78 54 v22" stroke="#4A5862" stroke-width="2"/>' +
+    arm('M26 62 L22 74') + arm('M38 62 L42 74') +
+    '<ellipse cx="32" cy="52" rx="13" ry="14" fill="' + XFUR + '" stroke="' + XOUT + '" stroke-width="2"/>' +
+    '<path d="M20 60 q-14 2 -16 14 q10 2 14 -6" fill="' + XFUR + '" stroke="' + XOUT +
+      '" stroke-width="2" stroke-linejoin="round"/>' +
+    arm('M42 48 Q52 44 56 48', 4) +
+    xHead(32, 28, 13),
+
+SCENE.home = '<path d="M2 78 h116" stroke="#CBDDB9" stroke-width="4" stroke-linecap="round"/>' +
+    '<path d="M62 40 l24 -18 l24 18 z" fill="#FACCC4" stroke="#C98B80" stroke-width="2" ' +
+      'stroke-linejoin="round"/>' +
+    '<rect x="68" y="40" width="36" height="36" rx="3" fill="#FBF5E8" stroke="#C98B80" stroke-width="2"/>' +
+    '<rect x="80" y="54" width="13" height="22" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8"/>' +
+    '<circle cx="22" cy="24" r="11" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>' +
+    arm('M28 62 L24 74') + arm('M40 62 L44 74') +
+    '<ellipse cx="34" cy="52" rx="13" ry="14" fill="' + XFUR + '" stroke="' + XOUT + '" stroke-width="2"/>' +
+    '<path d="M22 60 q-14 2 -16 14 q10 2 14 -6" fill="' + XFUR + '" stroke="' + XOUT +
+      '" stroke-width="2" stroke-linejoin="round"/>' +
+    '<rect x="44" y="56" width="16" height="14" rx="3" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>' +
+    '<path d="M44 62 h16" stroke="#C9A961" stroke-width="2"/>' +
+    xHead(34, 28, 13);
+
+PROP.map    = '<path d="M9 13 l15 -3 l15 3 v26 l-15 3 l-15 -3 z" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2" stroke-linejoin="round"/>' +
+  '<path d="M14 20 q6 7 12 2 q5 -3 7 3" stroke="#C9A961" stroke-width="2" fill="none" stroke-dasharray="3.5 3" stroke-linecap="round"/>' +
+  '<path d="M30 32 l-3.5 -3.5 M30 32 l3.5 -3.5 M30 32 l-3.5 3.5 M30 32 l3.5 3.5" stroke="#C98357" stroke-width="2.2" stroke-linecap="round"/>';
+PROP.bridge = '<path d="M5 16 q19 10 38 0" stroke="#B9A98F" stroke-width="2.4" fill="none"/>' +
+  '<path d="M5 32 q19 8 38 0" stroke="#B9A98F" stroke-width="3" fill="none"/>' +
+  '<path d="M12 19 v11 M24 24 v10 M36 19 v11" stroke="#DED3C0" stroke-width="2"/>' +
+  '<path d="M4 16 v24 M44 16 v24" stroke="#B9A98F" stroke-width="3" stroke-linecap="round"/>';
+PROP.cave   = '<path d="M8 40 v-13 a16 16 0 0 1 32 0 v13 z" fill="#CFC3AE" stroke="#A89880" stroke-width="2.2" stroke-linejoin="round"/>' +
+  '<path d="M15 40 v-11 a9 9 0 0 1 18 0 v11 z" fill="#5E6A74"/>' +
+  '<path d="M24 29 v11" stroke="#4A5862" stroke-width="2"/>';
+PROP.home   = '<path d="M7 24 l17 -13 l17 13 z" fill="#FACCC4" stroke="#C98B80" stroke-width="2.2" stroke-linejoin="round"/>' +
+  '<rect x="11" y="24" width="26" height="16" rx="2.5" fill="#FBF5E8" stroke="#C98B80" stroke-width="2.2"/>' +
+  '<rect x="19" y="30" width="10" height="10" rx="1.6" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8"/>';
+
 function sceneSVG(k){
   return '<svg class="art" viewBox="0 0 120 88" aria-hidden="true">' + (SCENE[k] || '') + '</svg>';
 }
@@ -1141,33 +1734,43 @@ function sceneSVG(k){
 
    做法是先「由後往前」算每一站最晚能排到幾點（要留得下後面幾站），
    再「由前往後」抽，每一站的下限至少是前一站加一個間隔。 */
-function startStory(){
-  var n = DAY.length, step = S.step, gap = Math.max(step, 10), top = [], i;
+/* 三趟旅程共用這一段。key＝day／station／market */
+function startStory(key){
+  var J = JOURNEY[key], D = J.stops, n = D.length;
+  var step = S.step, gap = Math.max(step, 10), top = [], i;
   for (i = n - 1; i >= 0; i--)
-    top[i] = (i === n - 1) ? DAY[i].hi : Math.min(DAY[i].hi, top[i + 1] - gap);
+    top[i] = (i === n - 1) ? D[i].hi : Math.min(D[i].hi, top[i + 1] - gap);
   var stops = [], prev = -1e9;
   for (i = 0; i < n; i++){
-    var d = DAY[i];
+    var d = D[i];
     var lo = Math.ceil(Math.max(d.lo, prev + gap) / step) * step;
     var hi = Math.floor(top[i] / step) * step;
     if (hi < lo) hi = lo;                       /* 保底；測試會掃四種難度把它釘住 */
     var abs = lo + Math.floor(Math.random() * ((hi - lo) / step + 1)) * step;
     prev = abs;
-    stops.push({d: d, abs: abs, t: abs % 720});
+    var sp = {d: d, abs: abs, t: abs % 720};
+    sp.q = (d.kind === 'set' || d.kind === 'read') ? {kind: d.kind, ansAbs: abs}
+                                                   : mkGap(d, abs);
+    stops.push(sp);
   }
-  S.story = {i: 0, solo: 0, stops: stops};
+  S.story = {key: key, i: 0, solo: 0, stops: stops};
   stopGo();
 }
 
+var GAPKIND = {next:1, wait:1, when:1, back:1};
+
 function stopGo(){
   var st = S.story, s = st.stops[st.i];
-  S.seen = []; S.n = st.i; S.total = DAY.length;
-  /* S.mode 永遠是題型（set／read／pair），劇情與否看 S.story。
-     把 'story' 塞進 S.mode 的話，nudge() 和拖曳的 S.mode === 'set' 會失效，
-     時鐘就撥不動了。 */
+  S.seen = []; S.n = st.i; S.total = st.stops.length;
+  /* S.mode 永遠是題型（set／read／next／wait／when／pair），
+     旅程本身看 S.story。把旅程塞進 S.mode 的話，nudge() 和拖曳的
+     S.mode === 'set' 會失效，時鐘就撥不動了。 */
   S.mode = s.d.kind;
-  go(s.d.kind === 'set' ? 'set' : 'read', true);
-  if (s.d.kind === 'set') makeQ(s.t); else makeRead(s.t);
+  var v = GAPKIND[s.d.kind] ? 'gap' : s.d.kind;
+  go(v, true);
+  if (v === 'gap') makeGap();
+  else if (v === 'set') makeQ(s.t);
+  else makeRead(s.t);
   paintScene();
 }
 
@@ -1193,24 +1796,26 @@ function stopNext(){
 function finish(){
   $('daylist').classList.add('hide');
   if (S.story){
-    /* 結尾把一整天攤開來看。這是「經過時間」的前置：
-       先看得到一天的順序，之後才談兩個時刻中間過了多久。 */
-    var st = S.story, h = '', i;
+    /* 結尾把整趟攤開來看。小熊那一天是「經過時間」的前置：
+       先看得到順序，之後才談兩個時刻中間過了多久。
+       兔子和貓頭鷹則是把算出來的那幾個時刻排成一條線。 */
+    var st = S.story, J = JOURNEY[st.key], h = '', i;
     for (i = 0; i < st.stops.length; i++){
-      var sp = st.stops[i];
+      var sp = st.stops[i], ev = sp.q.ansAbs;
       h += '<li>' + propSVG(sp.d.k, 'li') + '<span>' + sp.d.s + '</span><b>' +
-           '<em>' + dayPart(sp.abs) + '</em>' + timeHTML(sp.t) + '</b></li>';
+           '<em>' + dayPart(ev) + '</em>' + timeHTML(((ev % 720) + 720) % 720) + '</b></li>';
     }
     $('daylist').innerHTML = h;
     $('daylist').classList.remove('hide');
-    $('doneh').textContent = '一天走完了';
+    $('doneh').textContent = J.doneh;
     $('donemsg').textContent = st.solo >= st.stops.length
-      ? '六站都是自己讀出來的。'
-      : (st.solo > 0 ? '有 ' + st.solo + ' 站是自己讀出來的，其他站看了提示也到了。'
-                     : '每一站都到了。');
-    $('againbtn').textContent = '再陪小熊一天';
+      ? '每一' + J.unit + '都是自己' + J.vb + '出來的。'
+      : (st.solo > 0 ? '有 ' + st.solo + ' ' + J.unit + '是自己' + J.vb +
+                       '出來的，其他' + J.unit + '看了提示也到了。'
+                     : '每一' + J.unit + '都到了。');
+    $('againbtn').textContent = J.again;
     go('done');
-    paintSky(st.stops[st.stops.length - 1].abs);   /* 結果畫面停在睡覺前的夜色 */
+    paintSky(st.stops[st.stops.length - 1].q.ansAbs);  /* 結果畫面停在最後那個時刻的天色 */
     return;
   }
   if (S.mode === 'pair'){
@@ -1233,17 +1838,18 @@ function finish(){
 }
 
 /* ---------- 換畫面 ---------- */
-var VIEWS = ['home', 'set', 'read', 'pair', 'done'];
+var VIEWS = ['home', 'set', 'read', 'gap', 'pair', 'done'];
 var TITLES = {home:'時鐘遊戲', set:'把鐘撥撥看', read:'看鐘選時間', pair:'時鐘配對',
-              story:'小熊的一天', done:'玩完了'};
+              day:'小熊的一天', station:'兔子的小火車站', market:'貓頭鷹的夜市',
+              quest:'小狐狸的尋寶圖', done:'玩完了'};
 
 function go(v, keep){
   endDrag();
-  if (v === 'story') return startStory();
+  if (JOURNEY[v]) return startStory(v);
   S.gen++;
   S.view = v;
   for (var i = 0; i < VIEWS.length; i++) $('v-' + VIEWS[i]).classList.toggle('hide', VIEWS[i] !== v);
-  var tv = S.story ? 'story' : (v === 'done' ? S.mode : v);
+  var tv = S.story ? S.story.key : (v === 'done' ? S.mode : v);
   $('title').textContent = TITLES[tv] || TITLES.home;
   $('homebtn').classList.toggle('ph', v === 'home');
   /* 大時鐘、那句灰字、小熊的情境條都只有一份，搬到這個畫面的槽裡 */
@@ -1264,16 +1870,17 @@ function go(v, keep){
 }
 
 function restart(){
-  if (S.story) return startStory();
+  if (S.story) return startStory(S.story.key);
   return go(S.mode);
 }
 
 /* ---------- 事件分派 ---------- */
 document.addEventListener('click', function(ev){
-  var el = ev.target.closest('[data-act],[data-set],[data-tog],[data-go],[data-ci],[data-pi]');
+  var el = ev.target.closest('[data-act],[data-set],[data-tog],[data-go],[data-ci],[data-gi],[data-pi]');
   if (!el) return;
   if (el.dataset.go) return go(el.dataset.go);
   if (el.dataset.ci !== undefined) return choose(+el.dataset.ci);
+  if (el.dataset.gi !== undefined) return gchoose(+el.dataset.gi);
   if (el.dataset.pi !== undefined) return tapCard(+el.dataset.pi);
   var act = el.dataset.act;
   if (act === 'home'){ S.story = null; paintSky(null); return go('home'); }
@@ -1282,7 +1889,10 @@ document.addEventListener('click', function(ev){
   if (act === 'h+') return nudge('h', 1);
   if (act === 'h-') return nudge('h', -1);
   if (act === 'go') return submit();
-  if (act === 'hint'){ S.used = true; return say(hint(), false); }
+  if (act === 'hint'){
+    S.used = true;
+    return say(S.view === 'gap' ? gapHint() : hint(), false);
+  }
   if (act === 'next'){
     if (S.story) return stopNext();
     S.n++;
@@ -1294,7 +1904,7 @@ document.addEventListener('click', function(ev){
     endDrag();
     S.step = +el.dataset.v;
     chips();
-    if (S.story) return startStory();            /* 難度一換，一天整段重來 */
+    if (S.story) return startStory(S.story.key);  /* 難度一換，整趟重來 */
     if (S.view === 'done' || S.view === 'home') return;
     return go(S.view);                           /* 難度一換就重開這一輪 */
   }

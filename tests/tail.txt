@@ -56,7 +56,8 @@
 
   function main(){
     ok('一開始在首頁', !$('#v-home').classList.contains('hide'));
-    ok('首頁有四個遊戲', document.querySelectorAll('[data-go]').length === 4);
+    ok('首頁有七個遊戲', document.querySelectorAll('[data-go]').length === 7,
+       document.querySelectorAll('[data-go]').length);
     $('[data-go="set"]').click();                  /* 先進「把鐘撥撥看」 */
     ok('進得去撥鐘', !$('#v-set').classList.contains('hide'));
     chip('[data-tog="read"]');                     /* 打開讀數才量得到狀態 */
@@ -508,10 +509,10 @@
   function storyTests(){ di = 0; nextDiff(); }
 
   function nextDiff(){
-    if (di >= DIFFS.length) return report();
+    if (di >= DIFFS.length) return gapTests();
     $('#homebtn').click();
     chip('[data-v="' + DIFFS[di][0] + '"]');
-    $('[data-go="story"]').click();
+    $('[data-go="day"]').click();
     if (di === 0){
       ok('進得去小熊的一天', $('#title').textContent === '小熊的一天', $('#title').textContent);
       ok('情境條出現', !$('#scene').classList.contains('hide'));
@@ -587,6 +588,174 @@
       ok(lab + '第 ' + (i+1) + ' 站選對了', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
       setTimeout(function(){ $('#nextbtn').click(); setTimeout(function(){ walk(i + 1, sky0, abss); }, 60); }, 500);
     }
+  }
+
+  /* ================= 兔子的小火車站／貓頭鷹的夜市 ================= */
+  /* 時段都要裝得下整點、要照順序，跟小熊那一趟同一組規則。 */
+  var TRIPW = {
+    station: [[330,400],[420,480],[510,580],[600,660]],
+    market:  [[1020,1080],[1110,1170],[1200,1260],[1290,1350]],
+    quest:   [[780,840],[870,930],[960,1020],[1050,1110]]
+  };
+  var TRIPK = {station: ['next','wait','when','wait'],
+               market:  ['when','when','wait','wait'],
+               quest:   ['wait','when','back','wait']};
+  var TRIPNAME = {station:'兔子的小火車站', market:'貓頭鷹的夜市', quest:'小狐狸的尋寶圖'};
+  var TRIPDONE = {station:'到外婆家了', market:'攤子收完了', quest:'寶藏拿到了'};
+  var TRIPS = [['station', '5'], ['station', '60'], ['market', '5'], ['market', '1'],
+               ['quest', '5'], ['quest', '30']];
+  var ti = 0;
+
+  function gapTests(){ ti = 0; nextTrip(); }
+
+  /* 選項長這樣：6<i>點</i>5<i>分</i> 或 25<i>分</i>。
+     時刻回傳 0..719，「幾分鐘」回傳負數，兩種單位不會混在一起比。 */
+  function num(el){
+    var t = (el ? el.textContent : '') || '';
+    var m = /^(\d+)點(?:(\d+)分)?$/.exec(t);
+    if (m) return (+m[1] % 12) * 60 + (+(m[2] || 0));
+    m = /^(\d+)分$/.exec(t);
+    return m ? -(+m[1]) : NaN;
+  }
+  function picks(){ return [].slice.call(document.querySelectorAll('#gchoices .pick')); }
+
+  function nextTrip(){
+    if (ti >= TRIPS.length) return report();
+    var key = TRIPS[ti][0], dv = TRIPS[ti][1];
+    $('#homebtn').click();
+    chip('[data-v="' + dv + '"]');
+    $('[data-go="' + key + '"]').click();
+    if (ti === 0){
+      ok('進得去兔子的小火車站', $('#title').textContent === '兔子的小火車站', $('#title').textContent);
+      ok('有情境圖', $('#sceneart').querySelectorAll('svg').length === 1);
+      ok('進度條有四站', $('#scenetxt').querySelectorAll('.day i').length === 4,
+         $('#scenetxt').querySelectorAll('.day i').length);
+      ok('第一站是時刻表', $('#gapinfo').querySelectorAll('.tt li').length === 4,
+         $('#gapinfo').querySelectorAll('.tt li').length);
+    }
+    walkGap(key, dv, 0, []);
+  }
+
+  function walkGap(key, dv, i, abss){
+    var W = TRIPW[key], K = TRIPK[key], lab = key + dv + '：', step = +dv, k;
+    if (i >= W.length){
+      var sorted = true, j;
+      for (j = 1; j < abss.length; j++) if (abss[j] <= abss[j-1]) sorted = false;
+      ok(lab + '整趟是照順序走的', sorted, abss.join(' → '));
+      ok(lab + '走完會看到時間表', !$('#daylist').classList.contains('hide'));
+      ok(lab + '時間表有四列', $('#daylist').querySelectorAll('li').length === 4,
+         $('#daylist').querySelectorAll('li').length);
+      ok(lab + '結果畫面標題列留遊戲名字', $('#title').textContent === TRIPNAME[key],
+         $('#title').textContent);
+      ok(lab + '結果的 h2 是這一趟自己的', $('#doneh').textContent === TRIPDONE[key],
+         $('#doneh').textContent);
+      ok(lab + '開著顯示讀數不算自己算出來的',
+         ($('#donemsg').textContent || '').indexOf('自己') < 0, $('#donemsg').textContent);
+      $('#homebtn').click();
+      ok(lab + '回首頁天色收回去',
+         $('#sky').style.getPropertyValue('--sky1').toUpperCase() === '#FDFAF0',
+         $('#sky').style.getPropertyValue('--sky1'));
+      ti++;
+      return nextTrip();
+    }
+    var kind = K[i], now = readState();
+    ok(lab + '第 ' + (i+1) + ' 站在經過時間的畫面', !$('#v-gap').classList.contains('hide'));
+    /* 情境句換行會把情境條撐高，整個畫面往下推，選項就被擠出第一屏 */
+    ok(lab + '第 ' + (i+1) + ' 站的情境句只佔一行',
+       $('#scenetxt').getBoundingClientRect().height < 56,
+       Math.round($('#scenetxt').getBoundingClientRect().height) + 'px：' + $('#scenetxt').textContent);
+    ok(lab + '第 ' + (i+1) + ' 站的進度是 ' + (i+1) + '/4',
+       $('#gcount').textContent === (i+1) + ' / ' + W.length, $('#gcount').textContent);
+    var nowAbs = absOf(now, W[i][0], W[i][1]);
+    ok(lab + '第 ' + (i+1) + ' 站的鐘面落在該站的時段裡', nowAbs >= 0, now + ' 不在 ' + W[i].join('-'));
+    ok(lab + '第 ' + (i+1) + ' 站的鐘面是難度的倍數', nowAbs >= 0 && nowAbs % step === 0,
+       nowAbs + ' % ' + step);
+    abss.push(nowAbs);
+
+    var ps = picks(), vals = ps.map(num), seen = {}, dup = 0;
+    ok(lab + '第 ' + (i+1) + ' 站有四個選項', ps.length === 4, ps.length);
+    for (k = 0; k < vals.length; k++){ if (seen[vals[k]]) dup++; else seen[vals[k]] = 1; }
+    ok(lab + '第 ' + (i+1) + ' 站四個選項都不一樣', dup === 0, vals.join(','));
+    ok(lab + '第 ' + (i+1) + ' 站的選項讀得出來', vals.every(function(v){ return !isNaN(v); }),
+       ps.map(function(e){ return e.textContent; }).join(' | '));
+    /* 「幾分鐘」的題四個選項都要是分鐘，「幾點」的題都要是時刻。
+       混在一起的話，光看單位就能刪掉三個。 */
+    ok(lab + '第 ' + (i+1) + ' 站的選項單位一致',
+       kind === 'wait' ? vals.every(function(v){ return v < 0; })
+                       : vals.every(function(v){ return v >= 0; }), vals.join(','));
+
+    /* 自己算一次正解 */
+    var want, big = $('#gapinfo').querySelector('.big');
+    if (kind === 'back'){
+      /* 倒推：期限減去路程。面板上兩個值，第一個是期限、第二個是要花多久。 */
+      var bigs = $('#gapinfo').querySelectorAll('.big');
+      ok(lab + '倒推題看得到期限和路程兩個值', bigs.length === 2, bigs.length);
+      var lim = num(bigs[0]), bd = +(/(\d+)/.exec(bigs[1].textContent) || [0, 0])[1];
+      want = ((lim - bd) % 720 + 720) % 720;
+      /* 倒推出來的出發時間不可以已經過去了，不然題目本身就不成立 */
+      ok(lab + '倒推出來的出發時間還沒到',
+         ((want - now) % 720 + 720) % 720 < 360, '現在 ' + now + '，要出發 ' + want);
+    } else if (kind === 'wait'){
+      want = -(((num(big) - now) % 720 + 720) % 720);
+    } else if (kind === 'when'){
+      var dur = +(/(\d+)/.exec(big.textContent) || [0, 0])[1];
+      ok(lab + '第 ' + (i+1) + ' 站的分鐘數是 5 的倍數（不是在考心算）', dur % 5 === 0, dur);
+      want = (now + dur) % 720;
+    } else {
+      var tt = [].map.call($('#gapinfo').querySelectorAll('.tt li'), num), best = -1;
+      for (k = 0; k < tt.length; k++){
+        var dd = ((tt[k] - now) % 720 + 720) % 720;
+        if (dd > 0 && (best < 0 || dd < best)) best = dd;
+      }
+      want = (now + best) % 720;
+      /* 時刻表上一定要有一班已經開走的。沒有的話不用看鐘，挑最上面那班就對了。 */
+      ok(lab + '時刻表有一班已經開走了',
+         tt.some(function(v){ return ((v - now) % 720 + 720) % 720 > 360; }), tt.join(','));
+      ok(lab + '時刻表是由早到晚排的',
+         tt.every(function(v, n){ return n === 0 || ((v - tt[n-1]) % 720 + 720) % 720 < 360; }),
+         tt.join(','));
+    }
+    var hit = vals.indexOf(want);
+    ok(lab + '第 ' + (i+1) + ' 站選得到答案（' + want + '）', hit >= 0, vals.join(','));
+    if (hit < 0) return report();
+
+    if (kind === 'back'){
+      /* 這一題最常見的誤解是「該往回卻往前加」。誘答裡一定要有它，
+         不然孩子加反了也會發現自己的答案不在選項裡，等於被偷偷救了。 */
+      var bg = $('#gapinfo').querySelectorAll('.big');
+      var flip = ((num(bg[0]) + (+(/(\d+)/.exec(bg[1].textContent) || [0,0])[1])) % 720 + 720) % 720;
+      ok(lab + '倒推題的誘答有「加反了」那一個', vals.indexOf(flip) >= 0,
+         flip + ' 不在 ' + vals.join(','));
+    }
+
+    /* 誘答不可以離譜。離答案兩小時以上的，不是誤解，是湊數的。 */
+    var wild = vals.filter(function(v){
+      if (v === want) return false;
+      if (kind === 'wait') return Math.abs(v - want) > 125;
+      var d2 = Math.abs(v - want);
+      return Math.min(d2, 720 - d2) > 125;
+    });
+    ok(lab + '第 ' + (i+1) + ' 站的誘答沒有離譜的', wild.length === 0, wild.join(','));
+
+    /* 先點一個不對的：提示要以「慢慢來」開頭、不可以出現「錯」 */
+    var wrong = -1;
+    for (k = 0; k < vals.length; k++) if (vals[k] !== want) wrong = k;
+    picks()[wrong].click();
+    var note = $('#note').textContent;
+    ok(lab + '第 ' + (i+1) + ' 站的提示以「慢慢來」開頭', note.indexOf('慢慢來') === 0, note);
+    ok(lab + '第 ' + (i+1) + ' 站的提示不說「錯」', note.indexOf('錯') < 0, note);
+    ok(lab + '第 ' + (i+1) + ' 站點過的選項會淡掉', picks()[wrong].classList.contains('bad'));
+    ok(lab + '第 ' + (i+1) + ' 站淡掉的選項再按沒反應',
+       (picks()[wrong].click(), $('#note').textContent) === note, $('#note').textContent);
+
+    hit = picks().map(num).indexOf(want);
+    picks()[hit].click();
+    ok(lab + '第 ' + (i+1) + ' 站答對了', $('#note').textContent.indexOf('對了') === 0,
+       $('#note').textContent);
+    setTimeout(function(){
+      $('#gnextbtn').click();
+      setTimeout(function(){ walkGap(key, dv, i + 1, abss); }, 60);
+    }, 500);
   }
 
   function report(){
