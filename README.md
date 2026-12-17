@@ -58,6 +58,21 @@ SVG 的 `rotate(角度 cx cy)` 自己帶圓心，CSS 再給一次 `transform-ori
 **指針會被平移到畫面外**（2026-12-17 踩過，而且數值測試全綠、只有截圖看得出來）。
 `tests/tail.txt` 第 12 項就是為了這個加的：量指針的 bounding box 有沒有落在鐘面裡。
 
+### 一次拖曳綁死在同一題、同一指、同一根針
+
+小孩是用兩隻手玩平板的，一定會發生「第一指還按著、第二指又按下去」和「拖到一半去按按鈕」。
+
+- 已經有一指在拖的時候，**第二指的 `pointerdown` 直接忽略**，不可以把手勢搶走
+- 換題、送出、微調鈕、切難度，**動作之前都先 `endDrag()`**
+  —— 不收掉的話，舊手勢下一筆 `pointermove` 會拿舊的累計量蓋掉新題的鐘面，
+  還可能在整點難度下把 `:07` 這種非法分鐘寫回去
+- `pointermove` 自己也擋 `phase !== 'ask'`，答對之後指針就拖不動了
+
+### 答對那一下擋 450ms 連點
+
+小孩很容易連點兩下，第二下會把剛出現的評語直接吃掉。
+副作用是**測試不能同步地一直按「下一題」**，要用 `setTimeout` 串（見 `tests/tail.txt` 的 `seek12`）。
+
 ### 鬆手不送出
 
 `pointerup` 只停止操作，要按「好了」才判定。
@@ -82,6 +97,7 @@ SVG 的 `rotate(角度 cx cy)` 自己帶圓心，CSS 再給一次 `transform-ori
 
 說明句和提示句**共用同一個位置**（`#note`，`min-height:3.1em`），
 一個畫面只留一句灰字，提示出現時取代說明，不疊第二行。
+標題下**不要**再放第二句說明——第一版放了，等於同時有兩段灰字，已經拿掉。
 
 ---
 
@@ -103,12 +119,18 @@ SVG 的 `rotate(角度 cx cy)` 自己帶圓心，CSS 再給一次 `transform-ori
 ## 測試
 
 ```bash
-tests/run.sh          # 24 項，看 document.title 是 CLOCK OK(n)
+tests/run.sh          # 35 項，看 document.title 是 CLOCK OK(n)
 ```
 
 `run.sh` 會把 `tests/tail.txt` 接到當下的 `index.html` 後面再跑，程式一改直接跑就好。
 測試用合成的 PointerEvent 真的去拖指針，所以 `setPointerCapture` 要包 try/catch
 （合成事件沒有真的 pointerId）。
+
+測試送合成的 PointerEvent，座標一定要用 `getScreenCTM()` 正向換算，
+**不要自己拿 `width / 200` 算**——`viewBox` 是 `-16 -14 232 230`，手算會偏掉。
+
+判斷指針有沒有畫在鐘面裡時，不可以同時要求 bounding box 的寬和高都大於 0：
+指針剛好水平或垂直時會有一邊是 0。
 
 **headless Chrome 的版面寬度永遠是 500**，`--window-size` 不影響版面只影響截圖裁切。
 要量真實寬度的版面，把頁面放進 `<iframe width=N>` 宿主，讓內層寫 `parent.document.title`。

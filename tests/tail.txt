@@ -1,4 +1,7 @@
 <script>
+/* clock-day 回歸測試。接在 index.html 後面跑，結果寫進 document.title 和 <pre id=out>。
+   包成 IIFE、變數加前綴：頂層 const 會跟 index.html 的宣告撞名，
+   丟 SyntaxError 把整個 script 靜靜殺掉，症狀是「什麼都沒發生」。 */
 (function(){
   var T_bad = [], T_n = 0;
   window.addEventListener('error', function(e){ T_bad.push('JS錯誤: ' + e.message); });
@@ -17,122 +20,157 @@
     var m = /(\d+)點(?:(\d+)分)?/.exec(t);
     return m ? (+m[1] % 12) * 60 + (+(m[2] || 0)) : -1;
   }
+  /* 用正向 CTM 把鐘面座標換成螢幕座標。不要自己拿 width/200 算——
+     viewBox 不是 0 0 200 200，手算會整個偏掉。 */
   function svgXY(ang, r){
-    var sv = document.getElementById('clock'), b = sv.getBoundingClientRect();
-    var k = b.width / 200, rad = (ang - 90) * Math.PI / 180;
-    return { x: b.left + (100 + r * Math.cos(rad)) * k, y: b.top + (100 + r * Math.sin(rad)) * k };
+    var sv = document.getElementById('clock'), rad = (ang - 90) * Math.PI / 180;
+    var p = sv.createSVGPoint();
+    p.x = 100 + r * Math.cos(rad); p.y = 100 + r * Math.sin(rad);
+    var q = p.matrixTransform(sv.getScreenCTM());
+    return { x: q.x, y: q.y };
   }
-  function pev(type, ang, r){
+  function pev(type, ang, r, id){
     var p = svgXY(ang, r);
     document.getElementById('clock').dispatchEvent(new PointerEvent(type, {
-      bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch',
+      bubbles: true, cancelable: true, pointerId: id || 7, pointerType: 'touch',
       clientX: p.x, clientY: p.y
     }));
   }
-  /* 從目前長針角度，沿著圓周一路拖到 toAng（分段送 move，模擬真的手指） */
-  function dragTo(fromAng, toAng, r, steps){
-    pev('pointerdown', fromAng, r);
+  /* 分段送 move，模擬真的手指；一次就跳 180 度是測不出方向的，真手指也不會那樣 */
+  function dragTo(fromAng, toAng, r, steps, id){
+    pev('pointerdown', fromAng, r, id);
     var d = toAng - fromAng, i;
-    for (i = 1; i <= steps; i++) pev('pointermove', fromAng + d * i / steps, r);
-    pev('pointerup', toAng, r);
+    for (i = 1; i <= steps; i++) pev('pointermove', fromAng + d * i / steps, r, id);
+    pev('pointerup', toAng, r, id);
   }
+  function mAng(t){ return (t % 60) * 6; }
   function setTo(mins){
-    /* 用微調鈕把鐘面撥到指定時刻，當作各測試的起點 */
     var guard = 0;
     while (readState() % 60 !== mins % 60 && guard++ < 70) $('[data-act="m+"]').click();
     guard = 0;
     while (readState() !== mins && guard++ < 14) $('[data-act="h+"]').click();
   }
 
-  setTimeout(function(){
+  function main(){
     chip('[data-tog="read"]');                     /* 打開讀數才量得到狀態 */
     ok('讀數面板打開', readState() >= 0, '讀到 ' + readState());
 
-    /* 1. 預設 5 分精度：長針 ＋12 下＝走一圈，時針要跟著進位一小時 */
+    /* 1. 長針 ＋12 下＝走一圈，時針要跟著進位一小時 */
     chip('[data-v="5"]');
-    setTo(3 * 60 + 0);
+    setTo(3 * 60);
     ok('起點 3:00', readState() === 180, readState());
     for (var i = 0; i < 12; i++) $('[data-act="m+"]').click();
     ok('長針轉一圈後進位到 4:00', readState() === 240, readState());
 
     /* 2. 短針只改「幾點」，分不會被動到 */
     setTo(3 * 60 + 45);
-    ok('起點 3:45', readState() === 225, readState());
     $('[data-act="h+"]').click();
     ok('短針＋1 變 4:45，分沒被動到', readState() === 285, readState());
     $('[data-act="h-"]').click();
     ok('短針−1 回到 3:45', readState() === 225, readState());
 
-    /* 3. 11:55 → 12:00：長針跨過 12，小時要往前翻 */
+    /* 3-4. 跨 12 的進位與逆轉 */
     setTo(11 * 60 + 55);
-    ok('起點 11:55', readState() === 715, readState());
     $('[data-act="m+"]').click();
     ok('11:55 ＋5 分變 12:00', readState() === 0, readState());
-
-    /* 4. 12:00 → 11:55：逆向跨 12 也要對 */
     $('[data-act="m-"]').click();
     ok('12:00 −5 分回到 11:55', readState() === 715, readState());
 
-    /* 5. 拖長針：從 0 分順時針拖到 15 分 */
-    setTo(2 * 60 + 0);
+    /* 5. 拖長針：0 分順時針拖到 15 分 */
+    setTo(2 * 60);
     dragTo(0, 90, 80, 10);
     ok('拖長針到 3 的位置＝2:15', readState() === 135, readState());
 
-    /* 6. 拖長針逆時針越過 12：2:15 → 1:50 */
+    /* 6. 同一手勢逆時針越過 12：2:15 → 1:50 */
     dragTo(90, -60, 80, 14);
     ok('逆時針拖過 12 變 1:50', readState() === 110, readState());
 
-    /* 7. 鬆手不送出：拖完之後還停在作答中 */
+    /* 7. 同一手勢先順時針跨 12、再轉回來，兩個方向都要對 */
+    setTo(11 * 60 + 50);
+    pev('pointerdown', 300, 80, 5);
+    [320, 340, 0, 20, 40, 20, 0, 340].forEach(function(a){ pev('pointermove', a, 80, 5); });
+    pev('pointerup', 340, 80, 5);
+    ok('同一手勢跨 12 再轉回來＝11:55', readState() === 715, readState());
+
+    /* 8. 拖短針要保留非零的分鐘 */
+    setTo(3 * 60 + 25);
+    pev('pointerdown', 102, 40, 6);                /* 3:25 的短針大約在 102 度 */
+    pev('pointermove', 130, 40, 6);
+    pev('pointermove', 160, 40, 6);
+    pev('pointerup', 160, 40, 6);
+    ok('拖短針後分鐘還是 25', readState() % 60 === 25, readState());
+    ok('拖短針有換到別的鐘點', Math.floor(readState() / 60) !== 3, readState());
+
+    /* 9. 鬆手不送出 */
     ok('鬆手後按鈕還是「好了」', $('#gobtn').textContent === '好了', $('#gobtn').textContent);
     ok('鬆手後沒有跳評語', $('#note').textContent.indexOf('對了') < 0, $('#note').textContent);
 
-    /* 8. 撥錯按「好了」：要給提示，不是直接給答案，也不會自己跳下一題 */
+    /* 10. 撥不對按「好了」：給提示，不換題，不講「錯」 */
     var tg = target();
     setTo((tg + 65) % 720);
     $('#gobtn').click();
-    ok('撥不對時給的提示用「慢慢來」開頭', $('#note').textContent.indexOf('慢慢來') === 0, $('#note').textContent);
+    ok('提示用「慢慢來」開頭', $('#note').textContent.indexOf('慢慢來') === 0, $('#note').textContent);
     ok('撥不對時沒有跳下一題', target() === tg, '題目變了');
     ok('提示裡不出現「錯」', $('#note').textContent.indexOf('錯') < 0, $('#note').textContent);
 
-    /* 9. 撥對按「好了」：給評語＋變成下一題 */
-    setTo(tg);
-    $('#gobtn').click();
-    ok('撥對了給評語', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
-    ok('撥對後按鈕變下一題', /下一題|看結果/.test($('#gobtn').textContent), $('#gobtn').textContent);
+    /* 11. 一個畫面只留一句灰字 */
+    ok('全畫面只有一個灰字槽', document.querySelectorAll('.note').length === 1);
+    ok('沒有另一條說明句', document.querySelectorAll('.helper').length === 0);
 
-    /* 10. 短針提示不能用「選比較小的數字」這種到 12 點就壞掉的捷徑 */
+    /* 12. 第二根手指不可以把拖曳搶走 */
+    setTo(2 * 60);
+    pev('pointerdown', 0, 80, 11);
+    pev('pointerdown', 180, 80, 12);
+    pev('pointermove', 90, 80, 12);
+    ok('第二指搶不走拖曳', readState() === 120, readState());
+    pev('pointermove', 90, 80, 11);
+    ok('第一指還拖得動', readState() === 135, readState());
+    pev('pointerup', 90, 80, 11);
+
+    /* 13. 拖到一半切難度：舊手勢不可以回頭蓋掉新題的鐘面 */
+    pev('pointerdown', 90, 80, 21);
     chip('[data-v="60"]');
-    var txt = '';
-    for (var k = 0; k < 24; k++){
-      setTo(0);                                   /* 12 點整 */
-      $('[data-act="hint"]').click();
-      txt += $('#note').textContent + '｜';
-      if (target() === 0) break;
-      $('#gobtn').click(); $('#gobtn').click();   /* 換下一題再試 */
-    }
-    ok('提示不講「比較小」', txt.indexOf('比較小') < 0, txt.slice(0, 60));
+    var afterSwitch = readState();
+    pev('pointermove', 200, 80, 21);
+    ok('切難度後舊手勢不再生效', readState() === afterSwitch, afterSwitch + ' -> ' + readState());
+    ok('切難度後鐘面是整點', readState() % 60 === 0, readState());
+    ok('切難度後題目也是整點', target() % 60 === 0, target());
+    pev('pointerup', 200, 80, 21);
 
-    /* 11. 1 分精度切得過去 */
+    /* 14. 從 1 分切到半點，鐘面不可以留下非法的分鐘 */
     chip('[data-v="1"]');
     setTo(5 * 60);
     $('[data-act="m+"]').click();
     ok('1 分精度一次走一分鐘', readState() === 301, readState());
+    chip('[data-v="30"]');
+    ok('切到半點後鐘面合法', readState() % 30 === 0, readState());
+    ok('切到半點後題目合法', target() % 30 === 0, target());
 
-    /* 12. 指針真的畫在鐘面上（transform-origin 套兩遍的話筆尖會飛出去） */
+    /* 15. 拖到一半按「好了」：手勢要收掉，答對後指針不能再被拖走 */
     chip('[data-v="5"]');
-    setTo(3 * 60 + 40);
+    var tg2 = target();
+    setTo(tg2);
+    pev('pointerdown', mAng(readState()), 80, 31);
+    $('#gobtn').click();
+    ok('拖曳中送出仍判對', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
+    pev('pointermove', mAng(readState()) + 60, 80, 31);
+    ok('答對後指針拖不動', readState() === tg2, readState());
+    pev('pointerup', mAng(readState()), 80, 31);
+    ok('連點不會馬上吃掉評語', target() === tg2, '題目被吃掉了');
+
+    /* 16. 指針真的畫在鐘面上（transform-origin 套兩遍的話筆尖會飛出去） */
     var sv = document.getElementById('clock'), fb = sv.getBoundingClientRect();
     ['#hhand line', '#mhand line'].forEach(function(sel){
       var b = document.querySelector(sel).getBoundingClientRect();
       ok(sel + ' 畫在鐘面裡',
-         b.width > 2 && b.height > 2 &&
+         /* 指針剛好水平或垂直時，bounding box 會有一邊是 0，不能兩邊都要求 */
+         (b.width > 2 || b.height > 2) &&
          b.left >= fb.left - 2 && b.right <= fb.right + 2 &&
          b.top >= fb.top - 2 && b.bottom <= fb.bottom + 2,
-         'hand=' + [b.left, b.top, b.right, b.bottom].map(function(v){ return v.toFixed(0); }).join(',') +
-         ' face=' + [fb.left, fb.top, fb.right, fb.bottom].map(function(v){ return v.toFixed(0); }).join(','));
+         [b.left, b.top, b.right, b.bottom].map(function(v){ return v.toFixed(0); }).join(','));
     });
 
-    /* 13. 短針區塊的標籤不可以壓到任何一根針（它是鷹架，不是遮擋物） */
+    /* 17. 短針區塊的標籤不可以壓到任何一根針（它是鷹架，不是遮擋物） */
     chip('[data-tog="arc"]');
     var clash = '';
     [0, 20, 40, 100, 220, 340, 460, 580, 700].forEach(function(t){
@@ -147,15 +185,37 @@
     ok('短針區塊標籤不壓到指針', clash === '', clash);
     chip('[data-tog="arc"]');
 
-    /* 14. 整點難度出的題目一定是整點 */
-    chip('[data-v="60"]');
-    var allHour = true;
-    for (var j = 0; j < 8; j++){
-      if (target() % 60 !== 0) allHour = false;
-      setTo(target()); $('#gobtn').click(); $('#gobtn').click();
-    }
-    ok('整點難度只出整點的題目', allHour);
+    /* 18（非同步）：12 點多的短針提示。
+       答對後有連點保護，所以換題要等，這段只能用 setTimeout 串。 */
+    chip('[data-v="30"]');
+    seek12(60);
+  }
 
+  /* 一直撥對換下一題，直到遇到 12 點半那一題為止 */
+  function seek12(tries){
+    if (tries <= 0){ ok('找得到 12 點半的題目', false); return report(); }
+    if (target() === 30){
+      setTo(6 * 60 + 30);                          /* 分對、時不對，逼出短針提示 */
+      $('[data-act="hint"]').click();
+      var t = $('#note').textContent;
+      /* 不可以是「選比較小的數字」——12 和 1 中間，比較小的是 1 */
+      ok('12 點多的提示講「剛走過 12」', t.indexOf('剛走過 12') > 0, t);
+      ok('提示不講「比較小」', t.indexOf('比較小') < 0, t);
+      return report();
+    }
+    setTo(target());
+    $('#gobtn').click();                           /* 答對 */
+    setTimeout(function(){                         /* 等過連點保護 */
+      $('#gobtn').click();                         /* 下一題 ／ 看結果 */
+      setTimeout(function(){
+        var again = $('[data-act="again"]');
+        if (again && !$('#done').classList.contains('hide')) again.click();
+        seek12(tries - 1);
+      }, 60);
+    }, 520);
+  }
+
+  function report(){
     document.title = T_bad.length
       ? 'CLOCK BAD(' + T_bad.length + '/' + T_n + ') ' + T_bad[0]
       : 'CLOCK OK(' + T_n + ')';
@@ -163,6 +223,8 @@
     pre.id = 'out';
     pre.textContent = T_bad.length ? T_bad.join('\n') : '全部通過：' + T_n + ' 項';
     document.body.appendChild(pre);
-  }, 120);
+  }
+
+  setTimeout(main, 120);
 })();
 </script>

@@ -29,11 +29,9 @@ body{
 .wrap{width:100%;max-width:430px;display:flex;flex-direction:column;flex:1}
 
 h1{font-size:25px;margin:14px 0 2px;text-align:center;letter-spacing:.5px}
-/* 解說句放在標題下面，不放畫面最底下 */
-.helper{text-align:center;color:var(--muted);font-size:17px;margin:0 0 10px}
 
 .ask{
-  background:var(--surface);border:1.5px solid var(--hair);border-radius:20px;
+  margin-top:10px;background:var(--surface);border:1.5px solid var(--hair);border-radius:20px;
   box-shadow:0 5px 15px var(--shadow);padding:10px 14px;text-align:center;margin-bottom:10px;
 }
 .ask .lead{font-size:19px;color:var(--muted);display:block;line-height:1.3}
@@ -87,7 +85,6 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 <body>
 <div class="wrap">
   <h1>把鐘撥撥看</h1>
-  <p class="helper">用手指轉長針和短針，撥好了再按「好了」</p>
 
   <div id="play">
     <div class="ask">
@@ -197,6 +194,7 @@ var S = {
   solo: 0,         /* 這一輪沒用提示就撥對的題數 */
   used: false,     /* 這一題用過提示或撥錯過 */
   phase: 'ask',    /* ask | ok */
+  okAt: 0,         /* 答對的時間，用來擋連點 */
   sel: 'm',        /* 現在選到哪一根針 */
   sc: {mins:false, arc:false, read:false},
   seen: []
@@ -286,12 +284,17 @@ function wrap(d){ return ((d % 360) + 540) % 360 - 180; }   /* 59→00 跨圈要
 
 clock.addEventListener('pointerdown', function(ev){
   if (S.phase !== 'ask') return;
+  if (drag) return;              /* 已經有一指在拖了：第二指不可以把它搶走 */
   var p = pt(ev), r = Math.hypot(p.x - 100, p.y - 100);
   if (r < 15 || r > 96) return;                 /* 中心的小圓和鐘面外不抓 */
   var a = angOf(p);
   var dm = diff(a, mAngle(S.t)), dh = diff(a, hAngle(S.t));
-  /* 超出短針長度的地方只可能是長針；其餘比角度，兩針重疊時優先給長針 */
-  var pick = (r > 56 || dm <= dh + 6) ? 'm' : 'h';
+  /* 超出短針長度的地方只可能是長針。兩針疊在一起時（例如 12:00）角度分不出來，
+     就維持現在選到的那一根，不要每次都搶給長針——不然短針永遠拖不到。 */
+  var pick;
+  if (r > 56) pick = 'm';
+  else if (Math.abs(dm - dh) < 7) pick = S.sel;
+  else pick = (dm < dh) ? 'm' : 'h';
   S.sel = pick;
   clock.classList.remove('anim');
   try { clock.setPointerCapture(ev.pointerId); } catch (e) { /* 合成事件沒有真的 pointerId */ }
@@ -301,7 +304,7 @@ clock.addEventListener('pointerdown', function(ev){
 });
 
 clock.addEventListener('pointermove', function(ev){
-  if (!drag || ev.pointerId !== drag.id) return;
+  if (!drag || ev.pointerId !== drag.id || S.phase !== 'ask') return;
   var a = angOf(pt(ev)), d = wrap(a - drag.last);
   drag.last = a;
   if (S.sel === 'm'){
@@ -320,6 +323,7 @@ clock.addEventListener('pointermove', function(ev){
 
 function endDrag(ev){
   if (!drag || (ev && ev.pointerId !== drag.id)) return;
+  try { clock.releasePointerCapture(drag.id); } catch (e) { /* 已經放掉了 */ }
   drag = null;
   clock.classList.add('anim');
   /* 鬆手只是停止操作，不送出。小孩還在調整的時候不可以先判他。 */
@@ -331,6 +335,7 @@ clock.addEventListener('lostpointercapture', endDrag);
 /* ---------- 微調按鈕：手指遮住指針、兩針重疊時的後路 ---------- */
 function nudge(which, dir){
   if (S.phase !== 'ask') return;
+  endDrag();                     /* 手指還按著就按鈕：先把那一手勢收掉 */
   S.sel = which;
   if (which === 'm'){
     S.t = ((S.t + dir * S.step) % 720 + 720) % 720;
@@ -342,6 +347,7 @@ function nudge(which, dir){
 
 /* ---------- 出題 ---------- */
 function makeQ(){
+  endDrag();                     /* 舊題的手勢不可以留到新題，不然會蓋掉新鐘面 */
   var t, guard = 0;
   do {
     t = Math.floor(Math.random() * (720 / S.step)) * S.step;
@@ -360,7 +366,8 @@ function makeQ(){
   $('count').textContent = (S.n + 1) + ' / ' + S.total;
   $('gobtn').textContent = '好了';
   $('hintbtn').classList.remove('hide');
-  say('長針管「分」，短針管「點」。撥好了再按「好了」。', false);
+  /* 說明句和提示句共用這一個位置。一個畫面只留一句灰字，提示出現時取代說明，不疊第二行。 */
+  say('長針管「分」，短針管「點」。用手指轉，撥好了再按「好了」。', false);
   paint();
 }
 
@@ -397,13 +404,17 @@ function praise(){
 
 /* ---------- 送出 ---------- */
 function submit(){
+  endDrag();
   if (S.phase === 'ok'){                 /* 這時按鈕是「下一題」 */
+    /* 小孩很容易連點兩下。剛答對的那一下不要馬上被吃掉，評語要看得到。 */
+    if (Date.now() - S.okAt < 450) return;
     S.n++;
     if (S.n >= S.total) return finish();
     return makeQ();
   }
   if (S.t === S.target){
     S.phase = 'ok';
+    S.okAt = Date.now();
     if (!S.used) S.solo++;
     say(praise(), true);
     $('gobtn').textContent = S.n + 1 >= S.total ? '看結果' : '下一題';
@@ -444,7 +455,9 @@ document.addEventListener('click', function(ev){
     return makeQ();
   }
   if (el.dataset.set === 'step'){
+    endDrag();
     S.step = +el.dataset.v; S.seen = []; S.n = 0; S.solo = 0;
+    $('done').classList.add('hide'); $('play').classList.remove('hide');
     chips(); makeQ(); return;
   }
   if (el.dataset.tog){
