@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>時鐘遊戲原型</title>
-<meta name="claude:search" content="A Traditional Chinese clock-reading game for 7-to-9-year-olds, with three modes: drag the hour and minute hands to a given time, read an analog clock and pick the matching digital time from four options, and match clock faces to times on cards. Soft cream-and-pastel look with hand-drawn SVG clocks, no score, no timer, and gentle hints that name the next step instead of giving the answer. Difficulty and scaffolding toggles sit in a small row for grown-ups.">
+<title>滴答小站｜給小學二三年級的時鐘遊戲</title>
+<meta name="claude:search" content="Tick-Tock Station: a Traditional Chinese clock game for 7-to-9-year-olds set at a little branch-line railway station. Three drills (drag the hands to a time, read a clock face, match faces to times) plus four illustrated journeys with animal characters that teach reading a timetable, how many minutes until, what time will it be after, and working backwards from a deadline. The home screen is a platform clock the child can turn: setting it to a time printed on a collected station stamp reveals that station's scenery. Soft cream-and-pastel look, hand-drawn SVG, no score, no timer, gentle hints that name the next step instead of giving the answer.">
 <style>
 :root{
   /* 沿用乘乘熱氣球的色票 */
@@ -32,6 +32,17 @@
 #orb{position:fixed;width:124px;height:124px;border-radius:50%;z-index:-1;
   pointer-events:none;opacity:0;transform:translate(-50%,-50%);
   transition:left .8s ease,top .8s ease,opacity .8s ease,background .8s ease}
+/* 收集到的章才開得出來的風景。
+   本來做成固定在畫面底下的背景層，但首頁的選單卡片是不透明的，
+   風景幾乎整片被蓋住——撥對了卻看不到東西，獎勵就不成立。
+   改成月台上的一扇窗，固定在站名牌下面，一定看得到。
+   整頁的天色還是會跟著換，那一層負責「世界變了」的感覺。
+   顏色一律淡：夜晚也不走深色模式，這是給小孩的畫面。 */
+#place{height:0;opacity:0;overflow:hidden;border-radius:22px;border:0 solid var(--edge);
+  margin:0 0 2px;background:var(--surface2);
+  transition:height .4s ease,opacity .4s ease,margin .4s ease,border-width .4s ease}
+#place.on{height:134px;opacity:1;margin:10px 0 14px;border-width:2px}
+#place svg{display:block;width:100%;height:134px}
 #orb.nofx{transition:none}
 @media (prefers-reduced-motion:reduce){
   #sky,#orb{transition:none}
@@ -61,6 +72,35 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
 .menu:active{transform:translateY(1px)}
 .grp{font-size:16px;color:var(--muted);margin:2px 0 8px 6px}
 .grp + .menu{margin-top:0}
+
+/* 月台大鐘：掛在柱子上的木殼鐘。首頁就是月台。 */
+.platform{text-align:center;margin:0 0 14px}
+.platform .case{display:inline-block;padding:9px 9px 11px;border-radius:24px;
+  background:var(--surface2);border:2px solid var(--edge);box-shadow:0 5px 0 var(--track)}
+.platform #slot-clock-home{display:block;width:min(52vw,182px);margin:0 auto}
+.platform .post{display:block;width:16px;height:22px;margin:0 auto;border-radius:0 0 5px 5px;
+  background:var(--oat);border:2px solid var(--edge);border-top:0}
+.sign{display:inline-block;margin:9px 0 0;padding:5px 18px;border-radius:12px;
+  background:var(--surface);border:2px solid var(--edge);
+  font-size:21px;font-weight:600;letter-spacing:.04em}
+.sign.found{background:var(--sun);border-color:#D9BE7E}
+/* 一張章都沒有的時候，大鐘怎麼撥都沒反應。不講的話小孩不知道這個鐘是幹嘛的，
+   蓋到第一張之後站名自己會說話，這行就收起來。 */
+.platnote{font-size:15px;color:var(--muted);margin:8px 0 0}
+
+/* 紀念章：台灣車站真的有章可以蓋。章上印著時刻，那就是撥大鐘的鑰匙。 */
+.book{margin:0 0 16px}
+.bookh{font-size:16px;font-weight:400;color:var(--muted);margin:0 0 7px 6px}
+.bookh b{font-family:var(--num);font-weight:600;margin-left:5px}
+.booklist{list-style:none;padding:0;margin:0;display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(154px,1fr));gap:9px}
+.booklist li{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:18px;
+  background:var(--surface);border:1.5px solid var(--hair);text-align:left}
+.booklist li.off{background:none;border-style:dashed;border-color:var(--edge)}
+.booklist .mark{flex:none;width:44px;height:44px}
+.booklist .nm{display:block;font-size:17px;line-height:1.25}
+.booklist .tm{display:block;font-size:15px;color:var(--muted);line-height:1.3}
+.booklist li.off .nm{color:var(--muted)}
 .menu .mi{flex:none;width:54px;height:54px}
 .menu b{display:block;font-weight:600;line-height:1.25}
 .menu span{display:block;font-size:16px;color:var(--muted);line-height:1.35}
@@ -125,6 +165,10 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 .daylist li em{font-style:normal;font-size:15px;color:var(--muted);margin-right:5px}
 .daylist b{margin-left:auto;font-family:var(--num);font-weight:700;font-size:21px;color:var(--on-color)}
 .daylist b i{font-family:var(--zh);font-style:normal;font-weight:400;font-size:15px;color:var(--muted);margin:0 1px}
+.gotstamp{display:flex;align-items:center;gap:11px;text-align:left;font-size:18px;line-height:1.4;
+  background:var(--surface2);border:1.5px solid var(--hair);border-radius:20px;padding:10px 14px;
+  margin:0 0 14px}
+.gotstamp .mark{flex:none;width:46px;height:46px}
 
 /* 看鐘選時間的四個選項 */
 /* 經過時間：時刻表／「幾點開」／「烤幾分鐘」這塊資訊 */
@@ -191,6 +235,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 <body>
 <div id="sky"></div>
 <div id="orb"></div>
+
 <div class="wrap">
   <div class="top">
     <button class="home ph" id="homebtn" data-act="home">回去</button>
@@ -200,6 +245,17 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 
   <!-- ============ 首頁 ============ -->
   <div id="v-home">
+    <div class="platform">
+      <span class="case"><span id="slot-clock-home"></span></span>
+      <span class="post"></span>
+      <p class="sign" id="sign">月台</p>
+      <p class="platnote hide" id="platnote">蓋到車站的章，就能用這個大鐘找到那一站</p>
+    </div>
+    <div id="place" aria-hidden="true"></div>
+    <section class="book">
+      <h2 class="bookh">紀念章<b id="bookn"></b></h2>
+      <ul class="booklist" id="booklist"></ul>
+    </section>
     <p class="grp">先練基本功</p>
     <button class="menu" data-go="set">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
@@ -374,6 +430,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
     </svg>
     <h2 id="doneh">這一輪完成了</h2>
     <ul class="daylist hide" id="daylist"></ul>
+    <p class="gotstamp hide" id="gotstamp"></p>
     <p id="donemsg"></p>
     <div class="acts">
       <button class="btn ghost" data-act="home">回去選遊戲</button>
@@ -447,6 +504,78 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 
 /* ---------- 單一時間狀態 ---------- */
 /* 全部用整數分鐘 0..719 表示十二小時鐘面。不碰 Date：教學用的時間沒有時區，也沒有日期。 */
+/* ---------- 紀念章 ---------- */
+/* 一個章＝一個車站＋一個固定的時刻。固定是刻意的：
+   旅程裡的時刻是隨機抽的（免得小孩背答案），但章必須是一把記得住的鑰匙。
+   abs 是從半夜零點算起的分鐘；鐘面是 12 小時制，所以 15:15 和凌晨 3:15
+   在鐘面上是同一個位置——這不是 bug，真的鐘面就是分不出來的。 */
+var STAMP = {
+  jingtong: {n:'菁桐車站', abs: 400, why:'早班車',   from:'兔子'},    /* 06:40 */
+  jiji:     {n:'集集車站', abs: 915, why:'午後的光', from:'小狐狸'}    /* 15:15 */
+};
+var STAMPS = ['jingtong', 'jiji'];
+function stampT(id){ return ((STAMP[id].abs % 720) + 720) % 720; }
+function stampWhen(id){ return dayPart(STAMP[id].abs) + ' ' + words(stampT(id)); }
+
+/* ---------- 存檔 ---------- */
+/* 同一個 origin 底下還有另一個遊戲的存檔，共用同一份 localStorage。
+   所有 key 一律帶這個前綴，而且只碰自己的 key——不 clear()、不列舉。
+   tests/guard.py 會掃原始碼把這件事釘住，不是靠我記得。 */
+var SKEY = 'clockday.v1';
+var SAVE, saveT = 0;
+
+function blankSave(){ return {v: 1, stamps: [], clock: 610}; }   /* 10:10，鐘的招牌姿勢 */
+
+/* 存檔是不可信的輸入：可能被手改、被舊版寫壞、被別的分頁寫爛。
+   一律白名單過一遍，過不了的欄位就換成預設值，整份過不了就當成全新的。 */
+function okSave(x){
+  if (!x || typeof x !== 'object' || x.v !== 1) return false;
+  if (Object.prototype.toString.call(x.stamps) !== '[object Array]') return false;
+  if (x.stamps.length > STAMPS.length) return false;
+  for (var i = 0; i < x.stamps.length; i++){
+    /* 用 STAMPS.indexOf 查，不要用 STAMP[id]——物件原型上本來就有
+       constructor、toString、__proto__ 這些名字，寫進存檔都會查得到，
+       白名單等於沒擋。 */
+    if (typeof x.stamps[i] !== 'string' || STAMPS.indexOf(x.stamps[i]) < 0) return false;
+    if (x.stamps.indexOf(x.stamps[i]) !== i) return false;         /* 重複的也不收 */
+  }
+  if (typeof x.clock !== 'number' || x.clock !== (x.clock | 0)) return false;
+  if (x.clock < 0 || x.clock > 719) return false;
+  return true;
+}
+function loadSave(){
+  var raw = null, x = null;
+  try { raw = localStorage.getItem(SKEY); } catch (e) { return blankSave(); }
+  if (!raw) return blankSave();
+  /* 擋下來的存檔要順手換成乾淨的，不然那串壞東西會一直留著，
+     每次開頁重新被擋一次。只有真的擋下來才寫，不是每次開頁都寫。 */
+  function heal(){ SAVE = blankSave(); saveNow(); return SAVE; }
+  try { x = JSON.parse(raw); } catch (e) { return heal(); }
+  if (!okSave(x)) return heal();
+  /* 只抄認得的欄位。整份收下的話，多出來的頂層欄位會一路被存回去，
+     以後加欄位就得先處理別人留下來的垃圾。 */
+  return {v: 1, stamps: x.stamps.slice(), clock: x.clock};
+}
+function saveNow(){
+  try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) {}
+  /* 存不進去（無痕模式、空間滿了）就算了。這一站沒有任何東西非存不可，
+     不能因為存不了就不給玩。 */
+}
+function saveSoon(){
+  if (saveT) clearTimeout(saveT);
+  saveT = setTimeout(function(){ saveT = 0; saveNow(); }, 400);
+}
+/* 撥完 400 毫秒內就關頁的話，最後那個位置會來不及寫。
+   pagehide 在 iOS Safari 上比 unload 可靠。 */
+window.addEventListener('pagehide', function(){ if (saveT) saveNow(); });
+
+function hasStamp(id){ return SAVE.stamps.indexOf(id) >= 0; }
+function giveStamp(id){
+  if (!STAMP[id] || hasStamp(id)) return false;
+  SAVE.stamps.push(id); saveNow();
+  return true;
+}
+
 var S = {
   view: 'home',
   mode: 'set',     /* set 撥鐘 ｜ read 看鐘選時間 ｜ pair 配對 */
@@ -509,7 +638,7 @@ function timeHTML(t){
 function paint(){
   hhand.setAttribute('transform', 'rotate(' + hAngle(S.t).toFixed(2) + ' 100 100)');
   mhand.setAttribute('transform', 'rotate(' + mAngle(S.t).toFixed(2) + ' 100 100)');
-  var pick = (S.mode === 'set');                 /* 只有撥鐘會選針，看鐘時不要亮 */
+  var pick = canTurn();                         /* 只有撥得動的時候才亮選中的針 */
   $('hhalo').setAttribute('opacity', pick && S.sel === 'h' ? .17 : 0);
   $('mhalo').setAttribute('opacity', pick && S.sel === 'm' ? .17 : 0);
   $('hgrp').className = 'tunegrp hgrp' + (S.sel === 'h' ? ' on' : '');
@@ -536,6 +665,7 @@ function paint(){
   $('dbg').textContent = '鐘面 ' + dial(hourOf(S.t)) + ':' + ('0' + minOf(S.t)).slice(-2) +
     (S.sc.read ? '' : '（這行是給大人看的，不在小孩畫面上）');
   $('dbg').className = S.sc.read ? '' : 'hide';
+  paintHome();
 }
 
 /* ---------- 撥針 ---------- */
@@ -555,8 +685,23 @@ function angOf(p){
 function diff(a, b){ var d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); }
 function wrap(d){ return ((d % 360) + 540) % 360 - 180; }   /* 59→00 跨圈要走短路 */
 
+/* 鐘什麼時候可以撥，只寫在這一個地方。
+   之前把這個判斷散在 nudge() 和 pointerdown 兩處，加劇情模式的時候漏改一處，
+   整個模式的鐘就撥不動了——而且畫面看起來完全正常，只是按了沒反應。 */
+function canTurn(){
+  if (S.view === 'home') return true;                  /* 首頁的月台大鐘隨時可以撥 */
+  return S.mode === 'set' && S.phase === 'ask';
+}
+
+/* 撥一下走幾分鐘。
+   **首頁一律一分鐘，不吃題目的難度。**
+   難度是在調題目有多難，不是在調月台大鐘的精度。吃難度的話，選了整點的小孩
+   長針只停得到 :00，6:40 和 3:15 永遠撥不到——章拿到了、結果畫面也叫他回月台，
+   他照做卻什麼都沒有。獎勵整個打不開，而且畫面上完全看不出為什麼。 */
+function turnStep(){ return S.view === 'home' ? 1 : S.step; }
+
 clock.addEventListener('pointerdown', function(ev){
-  if (S.mode !== 'set' || S.phase !== 'ask') return;   /* 看鐘的時候鐘面不能撥 */
+  if (!canTurn()) return;                              /* 看鐘的時候鐘面不能撥 */
   if (drag) return;              /* 已經有一指在拖了：第二指不可以把它搶走 */
   var p = pt(ev), r = Math.hypot(p.x - 100, p.y - 100);
   if (r < 15 || r > 96) return;                 /* 中心的小圓和鐘面外不抓 */
@@ -579,12 +724,13 @@ clock.addEventListener('pointerdown', function(ev){
 });
 
 clock.addEventListener('pointermove', function(ev){
-  if (!drag || ev.pointerId !== drag.id || S.mode !== 'set' || S.phase !== 'ask') return;
+  if (!drag || ev.pointerId !== drag.id || !canTurn()) return;
   var a = angOf(pt(ev)), d = wrap(a - drag.last);
   drag.last = a;
   if (S.sel === 'm'){
     drag.acc += d / 6;                           /* 轉過 12 點，時針自己跟著進位 */
-    S.t = ((Math.round(drag.acc / S.step) * S.step) % 720 + 720) % 720;
+    var ts = turnStep();
+    S.t = ((Math.round(drag.acc / ts) * ts) % 720 + 720) % 720;
   } else {
     /* 短針一分鐘只走 0.5 度，不可能用它撥分鐘。它只決定「幾點」，分不動。 */
     drag.acc += d * 2;
@@ -609,11 +755,11 @@ clock.addEventListener('lostpointercapture', endDrag);
 
 /* ---------- 微調按鈕：手指遮住指針、兩針重疊時的後路 ---------- */
 function nudge(which, dir){
-  if (S.mode !== 'set' || S.phase !== 'ask') return;
+  if (!canTurn()) return;
   endDrag();                     /* 手指還按著就按鈕：先把那一手勢收掉 */
   S.sel = which;
   if (which === 'm'){
-    S.t = ((S.t + dir * S.step) % 720 + 720) % 720;
+    S.t = ((S.t + dir * turnStep()) % 720 + 720) % 720;
   } else {
     S.t = (((hourOf(S.t) + dir) % 12 + 12) % 12) * 60 + minOf(S.t);
   }
@@ -1030,11 +1176,11 @@ var JOURNEY = {
   day:     {title:'小熊的一天',     stops: DAY,     unit:'站', vb:'讀',
             doneh:'一天走完了',     again:'再陪小熊一天'},
   station: {title:'兔子的小火車站', stops: STATION, unit:'站', vb:'算',
-            doneh:'到外婆家了',     again:'再搭一次車'},
+            doneh:'到外婆家了',     again:'再搭一次車', stamp:'jingtong'},
   market:  {title:'貓頭鷹的夜市',   stops: MARKET,  unit:'攤', vb:'算',
             doneh:'攤子收完了',     again:'再擺一次攤'},
   quest:   {title:'小狐狸的尋寶圖', stops: QUEST,   unit:'關', vb:'算',
-            doneh:'寶藏拿到了',     again:'再去找一次'}
+            doneh:'寶藏拿到了',     again:'再去找一次', stamp:'jiji'}
 };
 /* 結果的時間表只印 12 小時讀數的話，12 點 30 分下一列接 4 點 10 分，看起來像倒退。
    回顧一天的順序時，上午下午要標出來。 */
@@ -1277,6 +1423,74 @@ function gchoose(i){
   S.gstate[i] = 'bad';
   renderGap();
   say(gapHint(), false);
+}
+
+/* ---------- 月台大鐘與紀念章 ---------- */
+/* 鐘面是 12 小時制，所以比的是 0–719 的位置，不是絕對時刻。
+   下午 3:15 和凌晨 3:15 在鐘面上就是同一個地方——這不是 bug，
+   真的鐘面就是分不出來的，加一個上午下午開關等於在教一件假的事。 */
+function circ(a, b){ var d = Math.abs(a - b); return Math.min(d, 720 - d); }
+
+/* 收集到的章才認。沒收集到的時刻，前後五分鐘也一樣毫無反應——
+   不然小孩把針掃一圈就知道哪裡有東西，收集就沒意義了。 */
+function placeAt(t){
+  var best = null, bd = 99, i;
+  for (i = 0; i < STAMPS.length; i++){
+    if (!hasStamp(STAMPS[i])) continue;
+    var d = circ(t, stampT(STAMPS[i]));
+    if (d <= 5 && d < bd){ best = STAMPS[i]; bd = d; }
+  }
+  return best ? {id: best, d: bd} : null;
+}
+
+/* 首頁的鐘一動就跑這裡。拖曳、微調、程式撥都會經過 paint()，
+   掛在 paint() 結尾就不會有哪一條路忘了更新。 */
+function paintHome(){ if (S.view === 'home') homeTick(); }
+
+function homeTick(){
+  /* 位置沒變就不要排寫入。開頁第一次繪製也會走到這裡，無條件排的話
+     每次開頁都會寫一次存檔；更糟的是 pagehide 會把那筆寫下去，
+     等於把剛剛才讀到的東西又原樣蓋回去——存檔驗證根本輪不到。 */
+  if (SAVE.clock !== S.t){ SAVE.clock = S.t; saveSoon(); }
+  var hit = placeAt(S.t), sign = $('sign'), pl = $('place');
+  if (!hit){
+    pl.classList.remove('on');
+    pl.style.opacity = '';
+    sign.textContent = '月台';
+    sign.classList.remove('found');
+    paintSky(null);
+    $('sky').style.opacity = 1;
+    return;
+  }
+  /* 差五分鐘就淡淡浮出來，撥準了才完全顯現。這會逼他去微調分針——
+     正好是最該練的那一下。 */
+  var op = 1 - hit.d * 0.17;
+  if (S.place !== hit.id){ pl.innerHTML = PLACE[hit.id]; S.place = hit.id; }
+  pl.classList.add('on');
+  pl.style.opacity = op.toFixed(2);
+  sign.textContent = hit.d === 0 ? STAMP[hit.id].n : '月台';
+  sign.classList.toggle('found', hit.d === 0);
+  paintSky(STAMP[hit.id].abs);
+  /* 太陽是獨立圖層，paintSky() 會把它設成白天的正常亮度。
+     不一起淡的話，鐘一進到提示範圍，太陽就整顆以全亮度跳出來， 
+     比風景本身還顯眼——等於直接告訴他「這附近有東西」。 */
+  $('sky').style.opacity = op.toFixed(2);
+  $('orb').style.opacity = (+$('orb').style.opacity * op).toFixed(3);
+}
+
+function paintBook(){
+  var h = '', i, got = 0;
+  for (i = 0; i < STAMPS.length; i++){
+    var id = STAMPS[i], on = hasStamp(id);
+    if (on) got++;
+    h += '<li class="' + (on ? '' : 'off') + '">' + markSVG(id, on) +
+         '<span><span class="nm">' + (on ? STAMP[id].n : '還沒蓋到') + '</span>' +
+         '<span class="tm">' + (on ? stampWhen(id) : '走完' + STAMP[id].from + '那一趟') +
+         '</span></span></li>';
+  }
+  $('booklist').innerHTML = h;
+  $('bookn').textContent = got + ' / ' + STAMPS.length;
+  $('platnote').classList.toggle('hide', got > 0);
 }
 
 /* 一天的天色。m 是從半夜零點算起的分鐘，兩個相鄰時刻之間做線性補間。
@@ -1724,6 +1938,92 @@ PROP.home   = '<path d="M7 24 l17 -13 l17 13 z" fill="#FACCC4" stroke="#C98B80" 
   '<rect x="11" y="24" width="26" height="16" rx="2.5" fill="#FBF5E8" stroke="#C98B80" stroke-width="2.2"/>' +
   '<rect x="19" y="30" width="10" height="10" rx="1.6" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8"/>';
 
+/* ----- 紀念章 -----
+   台灣車站的紀念章就是這個樣子：一個圈、站名、一點當地的東西。
+   沒蓋到的時候只畫空的圈，不透露裡面是什麼。 */
+var MARK = {
+  jingtong: '<path d="M8 20 h28 l-3 -6 h-22 z" stroke-linejoin="round"/>' +
+            '<path d="M11 20 v12 h22 v-12" />' +
+            '<path d="M16 24 h5 v8 h-5 z M27 24 h5 v4 h-5 z" />' +
+            '<path d="M6 36 h32 M12 39 v2 M32 39 v2" />',
+  jiji:     '<path d="M22 8 l14 9 h-28 z" stroke-linejoin="round"/>' +
+            '<path d="M12 17 v16 h20 v-16" />' +
+            '<path d="M18 22 h8 v11 h-8 z" />' +
+            '<path d="M6 36 h32" />'
+};
+function markSVG(id, on){
+  if (!on)
+    return '<svg class="mark" viewBox="0 0 44 44" aria-hidden="true">' +
+      '<circle cx="22" cy="22" r="18" fill="none" stroke="#DED3C0" stroke-width="2" ' +
+        'stroke-dasharray="5 5"/></svg>';
+  return '<svg class="mark" viewBox="0 0 44 44" aria-hidden="true">' +
+    '<circle cx="22" cy="22" r="18" fill="#FBF5E8" stroke="#C98357" stroke-width="2.4"/>' +
+    '<g fill="none" stroke="#C98357" stroke-width="1.9" stroke-linecap="round">' +
+    (MARK[id] || '') + '</g></svg>';
+}
+
+/* ----- 車站風景 -----
+   一張手繪的剪影，不是照片。只畫到畫面下緣，字還是落在 --bg 的底上。
+   顏色一律淡：夜晚也不走深色模式，這是給小孩的畫面。 */
+var PLACE = {
+  /* 菁桐：平溪線的木造小站，清晨的山和霧 */
+  jingtong:
+    '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<path d="M0 118 L58 72 L104 104 L158 62 L214 110 L268 80 L330 116 L400 84 V220 H0 z" ' +
+      'fill="#CBD8DC" opacity=".55"/>' +
+    '<path d="M0 148 L54 112 L112 142 L176 104 L240 144 L300 118 L360 150 L400 132 V220 H0 z" ' +
+      'fill="#BCCFC0" opacity=".65"/>' +
+    '<path d="M0 176 L70 152 L140 174 L220 150 L300 176 L400 158 V220 H0 z" fill="#A9C298" opacity=".7"/>' +
+    '<path d="M0 182 q120 -16 200 -2 q110 18 200 2" stroke="#E6F0F4" stroke-width="12" ' +
+      'fill="none" opacity=".5"/>' +
+    '<g>' +
+      '<path d="M96 152 L168 124 L240 152 z" fill="#7E6A55" stroke="#60513F" stroke-width="2" ' +
+        'stroke-linejoin="round"/>' +
+      '<rect x="110" y="150" width="116" height="48" fill="#FBF5E8" stroke="#B9A98F" stroke-width="2"/>' +
+      '<rect x="124" y="162" width="22" height="20" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="156" y="162" width="22" height="20" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="190" y="160" width="26" height="38" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+      '<rect x="244" y="138" width="92" height="7" rx="3" fill="#8A7660"/>' +
+      '<path d="M252 145 v52 M300 145 v52 M330 145 v52" stroke="#8A7660" stroke-width="4" ' +
+        'stroke-linecap="round"/>' +
+      '<circle cx="290" cy="156" r="11" fill="#FFFDF5" stroke="#8A7660" stroke-width="2.4"/>' +
+      '<path d="M290 150 v6 l4 3" stroke="#60513F" stroke-width="2" fill="none" ' +
+        'stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</g>' +
+    '<path d="M0 206 H400 M0 214 H400" stroke="#9FAFB8" stroke-width="3.4"/>' +
+    '<path d="M14 202 v16 M54 202 v16 M94 202 v16 M134 202 v16 M174 202 v16 M214 202 v16 ' +
+      'M254 202 v16 M294 202 v16 M334 202 v16 M374 202 v16" stroke="#C3B49C" stroke-width="5"/>' +
+    '</svg>',
+
+  /* 集集：日式木造車站，午後的光和老樹的影子 */
+  jiji:
+    '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<path d="M0 140 L70 104 L140 136 L220 100 L300 138 L400 112 V220 H0 z" fill="#C6D7B8" opacity=".6"/>' +
+    '<path d="M0 170 L80 150 L160 172 L250 148 L330 174 L400 156 V220 H0 z" fill="#AFC79A" opacity=".7"/>' +
+    '<g>' +
+      '<path d="M58 70 q18 -26 40 -4 q22 -18 34 8 q16 20 -8 28 q-30 8 -50 0 q-26 -10 -16 -32 z" ' +
+        'fill="#9FBE8C" stroke="#7E9A6B" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M96 100 v70" stroke="#8A7660" stroke-width="8" stroke-linecap="round"/>' +
+    '</g>' +
+    '<g>' +
+      '<path d="M140 136 L236 96 L332 136 z" fill="#6E7A5E" stroke="#55604A" stroke-width="2" ' +
+        'stroke-linejoin="round"/>' +
+      '<path d="M150 136 h172 v10 h-172 z" fill="#55604A"/>' +
+      '<rect x="156" y="146" width="160" height="56" fill="#F3E7D2" stroke="#B9A98F" stroke-width="2"/>' +
+      '<path d="M156 146 h160" stroke="#B9A98F" stroke-width="2"/>' +
+      '<rect x="170" y="158" width="26" height="24" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="206" y="158" width="26" height="24" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="248" y="156" width="30" height="46" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+      '<rect x="288" y="158" width="20" height="24" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="190" y="126" width="56" height="16" rx="3" fill="#FBF5E8" stroke="#B9A98F" stroke-width="1.8"/>' +
+    '</g>' +
+    '<path d="M96 170 l54 34" stroke="#9EB58C" stroke-width="9" opacity=".45" stroke-linecap="round"/>' +
+    '<path d="M0 208 H400 M0 216 H400" stroke="#9FAFB8" stroke-width="3.4"/>' +
+    '<path d="M20 204 v16 M62 204 v16 M104 204 v16 M146 204 v16 M188 204 v16 M230 204 v16 ' +
+      'M272 204 v16 M314 204 v16 M356 204 v16 M396 204 v16" stroke="#C3B49C" stroke-width="5"/>' +
+    '</svg>'
+};
+
 function sceneSVG(k){
   return '<svg class="art" viewBox="0 0 120 88" aria-hidden="true">' + (SCENE[k] || '') + '</svg>';
 }
@@ -1795,6 +2095,7 @@ function stopNext(){
 /* ---------- 結果 ---------- */
 function finish(){
   $('daylist').classList.add('hide');
+  $('gotstamp').classList.add('hide');
   if (S.story){
     /* 結尾把整趟攤開來看。小熊那一天是「經過時間」的前置：
        先看得到順序，之後才談兩個時刻中間過了多久。
@@ -1814,6 +2115,16 @@ function finish(){
                        '出來的，其他' + J.unit + '看了提示也到了。'
                      : '每一' + J.unit + '都到了。');
     $('againbtn').textContent = J.again;
+    /* 走完就蓋一枚章。章上印著時刻，那就是回首頁撥月台大鐘的鑰匙。 */
+    if (J.stamp){
+      var fresh = giveStamp(J.stamp);
+      $('gotstamp').innerHTML = fresh
+        ? markSVG(J.stamp, true) + '<span>蓋到「' + STAMP[J.stamp].n + '」的章了。' +
+          '回月台把大鐘撥到 ' + stampWhen(J.stamp) + ' 看看。</span>'
+        : markSVG(J.stamp, true) + '<span>「' + STAMP[J.stamp].n + '」的章你已經有了。' +
+          '回月台把大鐘撥到 ' + stampWhen(J.stamp) + '，就看得到。</span>';
+      $('gotstamp').classList.remove('hide');
+    }
     go('done');
     paintSky(st.stops[st.stops.length - 1].q.ansAbs);  /* 結果畫面停在最後那個時刻的天色 */
     return;
@@ -1839,7 +2150,7 @@ function finish(){
 
 /* ---------- 換畫面 ---------- */
 var VIEWS = ['home', 'set', 'read', 'gap', 'pair', 'done'];
-var TITLES = {home:'時鐘遊戲', set:'把鐘撥撥看', read:'看鐘選時間', pair:'時鐘配對',
+var TITLES = {home:'滴答小站', set:'把鐘撥撥看', read:'看鐘選時間', pair:'時鐘配對',
               day:'小熊的一天', station:'兔子的小火車站', market:'貓頭鷹的夜市',
               quest:'小狐狸的尋寶圖', done:'玩完了'};
 
@@ -1859,6 +2170,14 @@ function go(v, keep){
   if (ss) ss.appendChild($('scene'));
   $('scene').classList.toggle('hide', !S.story || !ss);
   if (!S.story) paintSky(null);
+  if (v === 'home'){
+    S.t = SAVE.clock;
+    paintBook();
+    paint();                     /* paint() 結尾會叫 paintHome()，風景跟著回來 */
+  } else {
+    $('place').classList.remove('on');
+    $('sky').style.opacity = 1;
+  }
   /* keep＝劇情模式自己在 set / read 之間走，不可以把進度重設掉 */
   if (!keep && (v === 'set' || v === 'read' || v === 'pair')){
     S.story = null;
@@ -1925,6 +2244,7 @@ function chips(){
   }
 }
 
+SAVE = loadSave();
 chips();
 go('home');
 })();

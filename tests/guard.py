@@ -38,6 +38,15 @@ for pat, why in [
     if re.search(pat, src):
         bad.append('用到 ' + why + '：會掃到乘乘熱氣球的 key')
 
+# 2b. 中括號取用：localStorage['clear']() 這種寫法上面三條全躲得掉。
+#     我們自己永遠不需要這樣寫，所以乾脆整個擋掉。
+if re.search(r'localStorage\s*\[', src):
+    bad.append("用到 localStorage[...]：中括號取用躲得掉上面的檢查，一律不准")
+
+# 2c. 取別名：var ls = localStorage 之後，ls.clear() 一樣掃不到。
+if re.search(r'=\s*localStorage\s*[;,\n)]', src):
+    bad.append('把 localStorage 指給別的變數：取別名之後上面的檢查全失效')
+
 # 3. 每一個 key 都要有前綴。字面字串直接檢查；變數要能追到帶前綴的宣告。
 calls = re.findall(r'localStorage\s*\.\s*(?:get|set|remove)Item\s*\(\s*([^,)]+)', src)
 for raw in calls:
