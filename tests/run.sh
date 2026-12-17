@@ -9,7 +9,7 @@ python3 -I guard.py || exit 1
 CHR="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 mkdir -p build
 cat ../index.html tail.txt > build/t.html
-"$CHR" --headless --disable-gpu --no-sandbox --virtual-time-budget=240000 \
+"$CHR" --headless --disable-gpu --no-sandbox --virtual-time-budget=420000 \
   --user-data-dir=/tmp/cr-clockday --dump-dom "file://$PWD/build/t.html" 2>/dev/null \
   | python3 -c "
 import sys,re

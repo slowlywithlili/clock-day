@@ -32,6 +32,7 @@
 #orb{position:fixed;width:124px;height:124px;border-radius:50%;z-index:-1;
   pointer-events:none;opacity:0;transform:translate(-50%,-50%);
   transition:left .8s ease,top .8s ease,opacity .8s ease,background .8s ease}
+#orb.nofx{transition:none}
 @media (prefers-reduced-motion:reduce){
   #sky,#orb{transition:none}
 }
@@ -105,11 +106,11 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 .btn.go{background:var(--mint);color:#2B3A31;font-size:23px;flex:1.6}
 .btn.ghost{background:var(--surface2);color:var(--muted);font-size:18px;flex:.85}
 
-/* 小熊的一天：情境條 */
+/* 小熊的一天：情境條。一站一張圖，畫的是小熊正在做那件事，
+   不是小熊旁邊擺一個不相干的小圖示。 */
 .scene{display:flex;align-items:center;gap:10px;background:var(--surface2);
-  border:1.5px solid var(--hair);border-radius:20px;padding:8px 12px;margin-bottom:8px}
-.scene .who{flex:none;width:52px;height:52px}
-.scene .what{flex:none;width:34px;height:34px}
+  border:1.5px solid var(--hair);border-radius:20px;padding:8px 10px;margin-bottom:8px}
+.scene .art{flex:none;width:112px;height:84px;display:block}
 .scene .txt{flex:1;font-size:18px;line-height:1.3}
 .day{display:flex;align-items:center;gap:5px;margin:0 2px 8px;padding:0 2px}
 .day i{flex:1;height:7px;border-radius:999px;background:var(--track);display:block}
@@ -119,6 +120,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 .daylist li{display:flex;align-items:center;gap:10px;padding:5px 2px;font-size:18px}
 .daylist svg{flex:none;width:30px;height:30px}
 .daylist li span{flex:1}
+.daylist li em{font-style:normal;font-size:15px;color:var(--muted);margin-right:5px}
 .daylist b{margin-left:auto;font-family:var(--num);font-weight:700;font-size:21px;color:var(--on-color)}
 .daylist b i{font-family:var(--zh);font-style:normal;font-weight:400;font-size:15px;color:var(--muted);margin:0 1px}
 
@@ -358,19 +360,8 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
   </div>
   <p class="note" id="note"></p>
   <div id="scene" class="scene hide">
-    <svg class="who" viewBox="0 0 60 60" aria-hidden="true">
-      <circle cx="19" cy="20" r="7.5" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.4"/>
-      <circle cx="41" cy="20" r="7.5" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.4"/>
-      <ellipse cx="30" cy="33" rx="20" ry="18.5" fill="#EFE3CF" stroke="#B9A98F" stroke-width="2.4"/>
-      <ellipse cx="30" cy="40" rx="9.5" ry="7.2" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.8"/>
-      <circle cx="23" cy="29" r="2.3" fill="#4A5862"/>
-      <circle cx="37" cy="29" r="2.3" fill="#4A5862"/>
-      <ellipse cx="30" cy="37" rx="3.1" ry="2.4" fill="#4A5862"/>
-      <path d="M30 39.4 v2.6 M30 42 q-3.6 3 -6 0 M30 42 q3.6 3 6 0" stroke="#4A5862"
-            stroke-width="1.7" fill="none" stroke-linecap="round"/>
-    </svg>
+    <span id="sceneart"></span>
     <span class="txt" id="scenetxt"></span>
-    <span id="sceneic"></span>
   </div>
 </div>
 
@@ -388,6 +379,9 @@ var S = {
   step: 5,         /* 吸附與出題的精度 */
   n: 0, total: 5,  /* 一輪 5 題，短輪，隨時可以走 */
   solo: 0,         /* 這一輪沒看提示就答對的題數 */
+  gen: 0,          /* 畫面世代。每換一次畫面或一題就 +1，
+                      舊題留下的 setTimeout 看到世代變了就什麼都不做——
+                      不然配完最後一對的 700ms 內回首頁，會被硬拉回結果頁。 */
   used: false,     /* 這一題用過提示或答錯過 */
   phase: 'ask',    /* ask | ok */
   sel: 'm',        /* 現在選到哪一根針 */
@@ -629,7 +623,8 @@ function submit(){
   }
   if (S.t === S.target){
     S.phase = 'ok';
-    if (!S.used){ S.solo++; if (S.story) S.story.solo++; }
+    /* 開著「顯示讀數」等於旁邊有答案，不能算「自己讀出來的」 */
+    if (!S.used && !S.sc.read){ S.solo++; if (S.story) S.story.solo++; }
     guardDouble($('gobtn'));
     say(praise(), true);
     $('gobtn').textContent = S.n + 1 >= S.total ? '看結果' : '下一題';
@@ -647,8 +642,11 @@ function submit(){
    所以短暫停用按鈕——而且要讓它「看起來」就是不能按的，
    不要默默丟掉點擊（按得下去卻沒反應更糟）。 */
 function guardDouble(btn){
+  var g = S.gen;
   btn.disabled = true;
-  setTimeout(function(){ btn.disabled = false; }, 450);
+  /* 世代變了就不要解鎖：那顆按鈕已經是「下一題」的了，
+     提早解鎖等於連點保護失效。新題自己會把它設成可按。 */
+  setTimeout(function(){ if (S.gen === g) btn.disabled = false; }, 450);
 }
 
 /* ---------- 看鐘選時間 ---------- */
@@ -674,6 +672,9 @@ function buildChoices(t){
   shuffle(c);
   var guard = 0;
   while (c.length < 3 && guard++ < 60) add(randTime(), 'other');
+  /* 整點難度只有 12 個合法時刻，而 t±60 和 t±step 會互相重複，
+     第三個誘答靠亂數補有機率補不到。掃一遍把它補滿，不留運氣。 */
+  for (var g3 = 0; g3 < 720 && c.length < 3; g3 += S.step) add(g3, 'other');
   c = c.slice(0, 3);
   c.push({t: t, why: 'ok'});
   return shuffle(c);
@@ -697,7 +698,10 @@ function makeRead(forced){
   renderChoices();
   $('rcount').textContent = (S.n + 1) + ' / ' + S.total;
   $('nextbtn').classList.add('hide');
-  say('先看短針在哪兩個數字中間，再數長針。', false);
+  $('nextbtn').disabled = false;
+  /* 整點的時候短針不在「兩個數字中間」，那句話會教錯，換一句兩種都成立的 */
+  say(minOf(t) === 0 ? '先看短針，再數長針。'
+                     : '先看短針在哪兩個數字中間，再數長針。', false);
   paint();
 }
 
@@ -705,6 +709,10 @@ function makeRead(forced){
 function readHint(c){
   var h = hourOf(S.target), m = minOf(S.target), a = dial(h), b = dial((h + 1) % 12);
   if (c.why === 'hour'){
+    /* 整點的時候短針正指著數字，沒有「剛走過」也沒有「幾點多」。
+       講成「剛走過 3，所以是 3 點多」是教錯。 */
+    if (m === 0)
+      return '慢慢來，再看一次短針。它正指著 ' + a + '，長針指著 12，所以是 ' + a + ' 點整。';
     if (hourOf(c.t) === (h + 1) % 12)
       return '慢慢來，再看一次短針。它還沒走到 ' + b + '，是剛走過 ' + a + '，所以是 ' + a + ' 點多。';
     return '慢慢來，再看一次短針。它已經走過 ' + a + ' 了，所以是 ' + a + ' 點多。';
@@ -723,7 +731,7 @@ function choose(i){
   if (c.t === S.target){
     c.win = true;
     S.phase = 'ok';
-    if (!S.used){ S.solo++; if (S.story) S.story.solo++; }
+    if (!S.used && !S.sc.read){ S.solo++; if (S.story) S.story.solo++; }
     renderChoices();
     say(praise(), true);
     var nb = $('nextbtn');
@@ -741,11 +749,15 @@ function choose(i){
 
 /* ---------- 配對 ---------- */
 function faceSVG(t){
-  var tk = '', nm = '', i, rad;
-  for (i = 0; i < 12; i++){
-    rad = (i * 30 - 90) * Math.PI / 180;
-    tk += '<line x1="' + (60 + 45 * Math.cos(rad)).toFixed(1) + '" y1="' + (60 + 45 * Math.sin(rad)).toFixed(1) +
-          '" x2="' + (60 + 51 * Math.cos(rad)).toFixed(1) + '" y2="' + (60 + 51 * Math.sin(rad)).toFixed(1) + '"/>';
+  /* 60 格刻度，跟大鐘面一樣。只畫 12 格的話，1 分鐘難度的牌面要用猜的，
+     那就不是在讀鐘了。 */
+  var tk = '', tn = '', nm = '', i, rad, r0;
+  for (i = 0; i < 60; i++){
+    rad = (i * 6 - 90) * Math.PI / 180;
+    r0 = (i % 5 === 0) ? 45 : 48;
+    var ln = '<line x1="' + (60 + r0 * Math.cos(rad)).toFixed(1) + '" y1="' + (60 + r0 * Math.sin(rad)).toFixed(1) +
+             '" x2="' + (60 + 51 * Math.cos(rad)).toFixed(1) + '" y2="' + (60 + 51 * Math.sin(rad)).toFixed(1) + '"/>';
+    if (i % 5 === 0) tk += ln; else tn += ln;
   }
   for (i = 1; i <= 12; i++){
     rad = (i * 30 - 90) * Math.PI / 180;
@@ -754,6 +766,7 @@ function faceSVG(t){
   }
   return '<svg viewBox="0 0 120 120" aria-hidden="true">' +
     '<circle cx="60" cy="60" r="56" fill="#FFFDF5" stroke="#E4DAC8" stroke-width="2.2"/>' +
+    '<g stroke="#E0D6C4" stroke-width="1.5" stroke-linecap="round">' + tn + '</g>' +
     '<g stroke="#CFC3AE" stroke-width="2.6" stroke-linecap="round">' + tk + '</g>' +
     '<g font-family="Fredoka,system-ui,sans-serif" font-weight="700" font-size="14" fill="#5E6A74" ' +
       'text-anchor="middle" dominant-baseline="central">' + nm + '</g>' +
@@ -774,21 +787,31 @@ function backSVG(){
 
 function makePair(){
   var ts = [], guard = 0;
-  while (ts.length < 3 && guard++ < 300){
-    var t = randTime(), okAdd = true;
-    for (var i = 0; i < ts.length; i++){
-      /* 兩個時刻太接近的話，兩張鐘面看起來幾乎一樣，考的就變成眼力不是讀鐘 */
-      var d = Math.abs(ts[i] - t);
-      if (Math.min(d, 720 - d) < 25) okAdd = false;
+  /* 兩個時刻太接近的話，兩張鐘面看起來幾乎一樣，考的就變成眼力不是讀鐘 */
+  function farEnough(list, t){
+    for (var i = 0; i < list.length; i++){
+      var d = Math.abs(list[i] - t);
+      if (Math.min(d, 720 - d) < 25) return false;
     }
-    if (okAdd) ts.push(t);
+    return true;
+  }
+  while (ts.length < 3 && guard++ < 300){
+    var t = randTime();
+    if (farEnough(ts, t)) ts.push(t);
+  }
+  /* 隨機抽不齊就從頭掃一遍補滿。少發一對會讓畫面直接少兩張牌，
+     而且 P.left 也跟著錯，不能放著不管。 */
+  if (ts.length < 3){
+    for (var g2 = 0; g2 < 720 && ts.length < 3; g2 += S.step)
+      if (farEnough(ts, g2)) ts.push(g2);
   }
   var cards = [];
   for (var k = 0; k < ts.length; k++){
     cards.push({k:'face', t:ts[k], done:false});
     cards.push({k:'dig',  t:ts[k], done:false});
   }
-  S.pair = {cards: shuffle(cards), sel: -1, show: [], lock: false, left: ts.length, miss: 0};
+  S.pair = {id: ++S.gen, cards: shuffle(cards), sel: -1, show: [],
+            lock: false, left: ts.length, miss: 0};
   S.used = false; S.phase = 'ask';
   renderCards();
   say(S.sc.cover ? '點一張牌翻開，找出對得上的另一張。'
@@ -832,15 +855,25 @@ function tapCard(i){
     P.left--;
     renderCards();
     say('對了！' + words(c.t) + '，' + praiseFace(c.t), true);
-    if (P.left === 0) setTimeout(finish, 700);
+    if (P.left === 0){
+      var gf = S.gen;
+      setTimeout(function(){ if (S.gen === gf && S.view === 'pair') finish(); }, 700);
+    }
     return;
   }
-  S.used = true; P.miss++;
+  S.used = true;
+  /* 蓋牌時翻到兩張同一種牌是正常的摸索，不是讀鐘讀錯，不算進 miss。
+     把它算進去，結果回饋就變成在講記憶力，不是在講讀鐘。 */
+  if (!(S.sc.cover && a.k === c.k)) P.miss++;
   /* 兩張都亮著、一起停一下，讓他看清楚兩張分別是什麼，再一起翻回去 */
   P.lock = true; P.show = [P.sel, i];
   renderCards();
   say(pairHint(a, c), false);
+  var gp = S.gen, pid = P.id;
   setTimeout(function(){
+    /* 這副牌還在才翻回去。中途切難度、切蓋牌或離開，都會換成新的一副，
+       舊計時器再去重建畫面會把新的一副弄亂。 */
+    if (S.gen !== gp || !S.pair || S.pair.id !== pid) return;
     P.lock = false; P.show = []; P.sel = -1;
     renderCards();
   }, S.sc.cover ? 1400 : 800);
@@ -866,14 +899,26 @@ function pairHint(a, c){
 /* 時刻是「從半夜零點算起的分鐘」，每一站在一個區間裡隨機抽，不是寫死的。
    小孩如果記住「起床就是 7 點」，他學會的是背答案，不是讀鐘。
    情境句也刻意寫成「小熊今天的安排」，不是在規定小孩幾點該做什麼。 */
+/* 每個區間都一定要裝得下至少一個整點，不然「整點」難度抽不出合法時刻。
+   （原本上學是 7:10–7:50，裡面一個整點都沒有，會硬抽出區間外的 8:00。） */
 var DAY = [
-  {k:'wake',  lo: 390, hi: 450, kind:'set',  s:'小熊該起床了。'},
-  {k:'bag',   lo: 430, hi: 470, kind:'read', s:'小熊出門上學了。'},
-  {k:'bowl',  lo: 690, hi: 750, kind:'set',  s:'午餐時間到了。'},
-  {k:'ball',  lo: 930, hi: 990, kind:'read', s:'下午，小熊去社團。'},
-  {k:'bath',  lo:1110, hi:1200, kind:'set',  s:'晚上，小熊要洗澡了。'},
-  {k:'moon',  lo:1230, hi:1290, kind:'read', s:'小熊要睡覺了。'}
+  {k:'wake',  lo: 360, hi: 450, kind:'set',  s:'小熊該起床了。'},        /* 06:00–07:30 */
+  {k:'bag',   lo: 420, hi: 480, kind:'read', s:'小熊出門上學了。'},      /* 07:00–08:00 */
+  {k:'bowl',  lo: 690, hi: 750, kind:'set',  s:'午餐時間到了。'},        /* 11:30–12:30 */
+  {k:'ball',  lo: 900, hi: 990, kind:'read', s:'下午，小熊去社團。'},    /* 15:00–16:30 */
+  {k:'bath',  lo:1110, hi:1200, kind:'set',  s:'晚上，小熊要洗澡了。'},  /* 18:30–20:00 */
+  {k:'moon',  lo:1230, hi:1290, kind:'read', s:'小熊要睡覺了。'}         /* 20:30–21:30 */
 ];
+/* 結果的時間表只印 12 小時讀數的話，12 點 30 分下一列接 4 點 10 分，看起來像倒退。
+   回顧一天的順序時，上午下午要標出來。 */
+function dayPart(abs){
+  var m = ((abs % 1440) + 1440) % 1440;
+  if (m < 300)  return '半夜';
+  if (m < 720)  return '早上';
+  if (m < 780)  return '中午';
+  if (m < 1080) return '下午';
+  return '晚上';
+}
 
 /* 手繪小圖，不用 emoji */
 var PROP = {
@@ -940,6 +985,7 @@ function paintSky(m){
     sk.style.setProperty('--sky1', '#FDFAF0');
     sk.style.setProperty('--sky2', '#FDFAF0');
     orb.style.opacity = 0;
+    S.orbDay = undefined;
     return;
   }
   var c = skyAt(m);
@@ -948,6 +994,14 @@ function paintSky(m){
   var day = (m >= DAWN && m < DUSK), p;
   if (day) p = (m - DAWN) / (DUSK - DAWN);
   else p = (((m - DUSK) % 1440) + 1440) % 1440 / (1440 - (DUSK - DAWN));
+  /* 太陽落到右邊、月亮從左邊重新升起是對的，但共用同一顆球就會「滑回去」，
+     看起來像同一顆球倒著跑。日夜交接那一次不要過場，直接換位置。 */
+  if (S.orbDay !== undefined && S.orbDay !== day){
+    orb.classList.add('nofx');
+    void orb.offsetWidth;                       /* 強制重排，讓下面的新位置不吃過場 */
+    setTimeout(function(){ orb.classList.remove('nofx'); }, 30);
+  }
+  S.orbDay = day;
   /* 沿著一道弧線走：中午最高，日出日落貼著地平線 */
   orb.style.left = (7 + 86 * p).toFixed(1) + '%';
   orb.style.top  = (23 - 15 * Math.sin(Math.PI * p)).toFixed(1) + '%';
@@ -962,13 +1016,143 @@ function propSVG(k, cls){
          (PROP[k] || '') + '</svg>';
 }
 
+/* ----- 小熊本熊 -----
+   每一站畫的是「小熊正在做那件事」，不是小熊旁邊擺一個不相干的小圖示。
+   頭一律走 bHead()，身體各站自己畫——角色要長得一樣，小孩才認得出是同一隻。 */
+var FUR = '#EFE3CF', FUR2 = '#E0D4C2', OUT = '#B9A98F',
+    MUZ = '#FBF5E8', MUZO = '#C9BBA2', INK = '#4A5862';
+function nn(v){ return (Math.round(v * 10) / 10); }
+function bHead(cx, cy, r, sleep){
+  var eye = sleep
+    ? '<path d="M' + nn(cx - r*.52) + ' ' + nn(cy - r*.08) + ' q ' + nn(r*.19) + ' ' + nn(r*.2) +
+        ' ' + nn(r*.38) + ' 0" stroke="' + INK + '" stroke-width="1.9" fill="none" stroke-linecap="round"/>' +
+      '<path d="M' + nn(cx + r*.14) + ' ' + nn(cy - r*.08) + ' q ' + nn(r*.19) + ' ' + nn(r*.2) +
+        ' ' + nn(r*.38) + ' 0" stroke="' + INK + '" stroke-width="1.9" fill="none" stroke-linecap="round"/>'
+    : '<circle cx="' + nn(cx - r*.33) + '" cy="' + nn(cy - r*.04) + '" r="' + nn(r*.13) + '" fill="' + INK + '"/>' +
+      '<circle cx="' + nn(cx + r*.33) + '" cy="' + nn(cy - r*.04) + '" r="' + nn(r*.13) + '" fill="' + INK + '"/>';
+  return '<circle cx="' + nn(cx - r*.76) + '" cy="' + nn(cy - r*.74) + '" r="' + nn(r*.4) +
+           '" fill="' + FUR2 + '" stroke="' + OUT + '" stroke-width="2"/>' +
+         '<circle cx="' + nn(cx + r*.76) + '" cy="' + nn(cy - r*.74) + '" r="' + nn(r*.4) +
+           '" fill="' + FUR2 + '" stroke="' + OUT + '" stroke-width="2"/>' +
+         '<ellipse cx="' + nn(cx) + '" cy="' + nn(cy) + '" rx="' + nn(r) + '" ry="' + nn(r*.94) +
+           '" fill="' + FUR + '" stroke="' + OUT + '" stroke-width="2"/>' +
+         '<ellipse cx="' + nn(cx) + '" cy="' + nn(cy + r*.36) + '" rx="' + nn(r*.46) + '" ry="' + nn(r*.34) +
+           '" fill="' + MUZ + '" stroke="' + MUZO + '" stroke-width="1.4"/>' + eye +
+         '<ellipse cx="' + nn(cx) + '" cy="' + nn(cy + r*.24) + '" rx="' + nn(r*.15) + '" ry="' + nn(r*.11) +
+           '" fill="' + INK + '"/>';
+}
+/* 四肢和身體：各站姿勢不同，但都用同一組顏色和線寬 */
+function limb(d, w){
+  return '<path d="' + d + '" stroke="' + OUT + '" stroke-width="' + (w || 2) +
+         '" fill="' + FUR + '" stroke-linejoin="round"/>';
+}
+/* 手腳用「粗底線＋細面線」畫，比每隻手都拉一個封閉外框好改也好看 */
+function arm(d, w){
+  w = w || 4.6;
+  return '<path d="' + d + '" stroke="' + OUT + '" stroke-width="' + (w + 3) +
+           '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>' +
+         '<path d="' + d + '" stroke="' + FUR + '" stroke-width="' + w +
+           '" fill="none" stroke-linecap="round" stroke-linejoin="round"/>';
+}
+
+var SCENE = {
+  /* 起床：坐在床上伸懶腰，棉被蓋在腿上，鬧鐘在響 */
+  wake: '<circle cx="21" cy="30" r="12" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>' +
+        '<path d="M10 17 l5 5 M32 17 l-5 5" stroke="#C9A961" stroke-width="2.4" stroke-linecap="round"/>' +
+        '<path d="M21 23 v7 l5 3" stroke="#8C7340" stroke-width="2.2" fill="none" ' +
+          'stroke-linecap="round" stroke-linejoin="round"/>' +
+        '<path d="M4 24 q-3 6 0 12 M38 24 q3 6 0 12" stroke="#C9A961" stroke-width="2" ' +
+          'fill="none" stroke-linecap="round"/>' +
+        '<rect x="24" y="58" width="92" height="20" rx="5" fill="#DBD3E9" stroke="#9A8FB5" stroke-width="2"/>' +
+        '<rect x="104" y="36" width="12" height="42" rx="5" fill="#C8BEDE" stroke="#9A8FB5" stroke-width="2"/>' +
+        '<ellipse cx="99" cy="55" rx="11" ry="7" fill="' + MUZ + '" stroke="' + MUZO + '" stroke-width="1.8"/>' +
+        arm('M56 46 L44 28') + arm('M78 46 L90 28') +
+        '<ellipse cx="67" cy="52" rx="16" ry="15" fill="' + FUR + '" stroke="' + OUT + '" stroke-width="2"/>' +
+        '<path d="M26 58 h62 v10 a6 6 0 0 1 -6 6 H32 a6 6 0 0 1 -6 -6 z" ' +
+          'fill="#BDD6E6" stroke="#6E93AC" stroke-width="2" stroke-linejoin="round"/>' +
+        bHead(67, 30, 15, false),
+
+  /* 出門上學：背著書包走路，前面就是學校 */
+  bag:  '<path d="M80 50 l16 -11 l16 11 z" fill="#FACCC4" stroke="#C98B80" ' +
+          'stroke-width="2" stroke-linejoin="round"/>' +
+        '<rect x="82" y="50" width="28" height="28" rx="3" fill="#FBF5E8" stroke="#C98B80" stroke-width="2"/>' +
+        '<rect x="88" y="56" width="7" height="7" fill="#BDD6E6"/>' +
+        '<rect x="98" y="56" width="7" height="7" fill="#BDD6E6"/>' +
+        '<rect x="92" y="68" width="9" height="10" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+        '<path d="M2 78 h116" stroke="#CBDDB9" stroke-width="5" stroke-linecap="round"/>' +
+        '<rect x="24" y="42" width="24" height="26" rx="7" fill="#FACCC4" stroke="#C98B80" stroke-width="2"/>' +
+        '<rect x="24" y="48" width="24" height="6" fill="#EFB2A7"/>' +
+        arm('M40 72 L36 78') + arm('M52 72 L58 78') +
+        '<ellipse cx="46" cy="55" rx="14" ry="17" fill="' + FUR + '" stroke="' + OUT + '" stroke-width="2"/>' +
+        '<path d="M38 42 q8 6 16 2" stroke="' + OUT + '" stroke-width="2.4" fill="none" stroke-linecap="round"/>' +
+        arm('M56 52 Q66 48 68 38') +
+        bHead(46, 28, 15, false),
+
+  /* 午餐：坐在桌子前面吃飯 */
+  bowl: '<rect x="12" y="62" width="96" height="7" rx="3" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>' +
+        '<path d="M22 69 v10 M98 69 v10" stroke="#B9A98F" stroke-width="3" stroke-linecap="round"/>' +
+        limb('M44 42 q16 -5 32 0 q6 4 6 14 v6 H38 v-6 q0 -10 6 -14 z') +
+        bHead(60, 28, 16, false) +
+        '<path d="M46 56 h28 a14 14 0 0 1 -28 0 z" fill="#FACCC4" stroke="#C98B80" ' +
+          'stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M80 40 l-6 16 M86 42 l-8 15" stroke="#C9A961" stroke-width="2.2" stroke-linecap="round"/>',
+
+  /* 社團：抱著球 */
+  ball: '<path d="M4 80 h112" stroke="#CBDDB9" stroke-width="5" stroke-linecap="round"/>' +
+        limb('M42 40 q18 -6 36 0 q7 5 7 16 v20 H35 v-20 q0 -11 7 -16 z') +
+        limb('M46 76 l-3 6 h9 l1 -6 z') + limb('M74 76 l3 6 h-9 l-1 -6 z') +
+        bHead(60, 26, 16, false) +
+        '<circle cx="60" cy="62" r="15" fill="#CBDDB9" stroke="#7E9A6B" stroke-width="2"/>' +
+        '<path d="M60 47 v30 M45 62 h30" stroke="#7E9A6B" stroke-width="1.8"/>' +
+        '<path d="M49 51 a21 21 0 0 0 22 22" stroke="#7E9A6B" stroke-width="1.6" fill="none"/>' +
+        limb('M40 54 q6 10 14 12') + limb('M80 54 q-6 10 -14 12'),
+
+  /* 洗澡：泡在浴缸裡，頭上有泡泡 */
+  bath: '<ellipse cx="60" cy="48" rx="14" ry="12" fill="' + FUR + '" stroke="' + OUT + '" stroke-width="2"/>' +
+        bHead(60, 30, 15, false) +
+        '<path d="M22 52 h76 v14 a12 12 0 0 1 -12 12 H34 a12 12 0 0 1 -12 -12 z" ' +
+          'fill="#BDD6E6" stroke="#6E93AC" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M22 58 h76" stroke="#9BBDD4" stroke-width="3"/>' +
+        '<circle cx="26" cy="32" r="6" fill="#DCEFFA" stroke="#6E93AC" stroke-width="1.8"/>' +
+        '<circle cx="38" cy="20" r="4.4" fill="#DCEFFA" stroke="#6E93AC" stroke-width="1.6"/>' +
+        '<circle cx="92" cy="26" r="7" fill="#DCEFFA" stroke="#6E93AC" stroke-width="1.8"/>' +
+        '<circle cx="82" cy="14" r="4" fill="#DCEFFA" stroke="#6E93AC" stroke-width="1.6"/>',
+
+  /* 睡覺：躺在床上，窗外有月亮 */
+  moon: '<path d="M96 10 a13 13 0 1 0 8 23 A15 15 0 0 1 96 10 z" fill="#FBE6B8" ' +
+          'stroke="#C9A961" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M72 14 l1.6 3.8 L77 19 l-3.4 1.4 L72 24 l-1.6-3.6 L67 19 l3.4-1.4 z" fill="#DBD3E9"/>' +
+        '<rect x="8" y="46" width="104" height="30" rx="7" fill="#DBD3E9" stroke="#9A8FB5" stroke-width="2"/>' +
+        '<rect x="8" y="38" width="20" height="38" rx="7" fill="#C8BEDE" stroke="#9A8FB5" stroke-width="2"/>' +
+        '<ellipse cx="38" cy="52" rx="13" ry="10" fill="' + MUZ + '" stroke="' + MUZO + '" stroke-width="1.8"/>' +
+        bHead(40, 48, 14, true) +
+        '<path d="M52 58 h58 v8 a6 6 0 0 1 -6 6 H58 a6 6 0 0 1 -6 -6 z" ' +
+          'fill="#BDD6E6" stroke="#6E93AC" stroke-width="2" stroke-linejoin="round"/>' +
+        '<path d="M58 30 q4 -4 8 -1 q-4 4 0 8 q-5 2 -8 -2" stroke="#9A8FB5" stroke-width="1.8" ' +
+          'fill="none" stroke-linecap="round"/>'
+};
+function sceneSVG(k){
+  return '<svg class="art" viewBox="0 0 120 88" aria-hidden="true">' + (SCENE[k] || '') + '</svg>';
+}
+
+/* 一天的站要照順序，而且每一站都要落在自己的時段裡。
+   兩件事會打架：各站獨立亂抽的話，可能抽出 7:30 起床、7:10 上學——
+   一個教一天順序的遊戲，順序卻是亂的，整個前提就沒了。
+
+   做法是先「由後往前」算每一站最晚能排到幾點（要留得下後面幾站），
+   再「由前往後」抽，每一站的下限至少是前一站加一個間隔。 */
 function startStory(){
-  var stops = [], i;
-  for (i = 0; i < DAY.length; i++){
+  var n = DAY.length, step = S.step, gap = Math.max(step, 10), top = [], i;
+  for (i = n - 1; i >= 0; i--)
+    top[i] = (i === n - 1) ? DAY[i].hi : Math.min(DAY[i].hi, top[i + 1] - gap);
+  var stops = [], prev = -1e9;
+  for (i = 0; i < n; i++){
     var d = DAY[i];
-    var lo = Math.ceil(d.lo / S.step) * S.step, hi = Math.floor(d.hi / S.step) * S.step;
-    if (hi < lo) hi = lo;                       /* 整點難度時區間可能只剩一個值 */
-    var abs = lo + Math.floor(Math.random() * ((hi - lo) / S.step + 1)) * S.step;
+    var lo = Math.ceil(Math.max(d.lo, prev + gap) / step) * step;
+    var hi = Math.floor(top[i] / step) * step;
+    if (hi < lo) hi = lo;                       /* 保底；測試會掃四種難度把它釘住 */
+    var abs = lo + Math.floor(Math.random() * ((hi - lo) / step + 1)) * step;
+    prev = abs;
     stops.push({d: d, abs: abs, t: abs % 720});
   }
   S.story = {i: 0, solo: 0, stops: stops};
@@ -995,7 +1179,7 @@ function paintScene(){
   for (i = 0; i < st.stops.length; i++)
     bar += '<i class="' + (i < st.i ? 'on' : i === st.i ? 'now' : '') + '"></i>';
   $('scenetxt').innerHTML = s.d.s + '<span class="day">' + bar + '</span>';
-  $('sceneic').innerHTML = propSVG(s.d.k);
+  $('sceneart').innerHTML = sceneSVG(s.d.k);
 }
 
 function stopNext(){
@@ -1015,7 +1199,7 @@ function finish(){
     for (i = 0; i < st.stops.length; i++){
       var sp = st.stops[i];
       h += '<li>' + propSVG(sp.d.k, 'li') + '<span>' + sp.d.s + '</span><b>' +
-           timeHTML(sp.t) + '</b></li>';
+           '<em>' + dayPart(sp.abs) + '</em>' + timeHTML(sp.t) + '</b></li>';
     }
     $('daylist').innerHTML = h;
     $('daylist').classList.remove('hide');
@@ -1056,6 +1240,7 @@ var TITLES = {home:'時鐘遊戲', set:'把鐘撥撥看', read:'看鐘選時間'
 function go(v, keep){
   endDrag();
   if (v === 'story') return startStory();
+  S.gen++;
   S.view = v;
   for (var i = 0; i < VIEWS.length; i++) $('v-' + VIEWS[i]).classList.toggle('hide', VIEWS[i] !== v);
   var tv = S.story ? 'story' : (v === 'done' ? S.mode : v);
