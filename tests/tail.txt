@@ -56,14 +56,67 @@
 
   /* 過場還在跑的時候 getComputedStyle 讀到的是動畫中間的值，
      測的是「設成多少」就要讀 inline style，不然會偶爾綠偶爾紅。 */
+  /* 章冊在「紀念章台」裡面，首頁只有一個入口。要看章就得走進去。
+     helper 一定要確認真的切過去了——不確認的話，就算哪天清單又被搬回首頁，
+     這些測試照樣全綠，等於白測。 */
+  function openBook(){
+    $('[data-go="book"]').click();
+    ok('紀念章台進得去', !$('#v-book').classList.contains('hide') &&
+       $('#v-home').classList.contains('hide') &&
+       $('#title').textContent === '紀念章台',
+       $('#title').textContent + '／章台 hide=' + $('#v-book').classList.contains('hide'));
+    ok('紀念章台不是首頁的一部分', !$('#v-home').contains($('#booklist')));
+    ok('紀念章台的背景不是大廳', !$('#hall').classList.contains('on'));
+  }
+  function closeBook(){
+    $('#homebtn').click();
+    ok('紀念章台回得來', !$('#v-home').classList.contains('hide') &&
+       $('#v-book').classList.contains('hide'));
+  }
+  function bookText(){ openBook(); var t = $('#booklist').textContent || '';
+                       closeBook(); return t; }
+  function bookCount(){
+    openBook();
+    var n = $('#booklist').querySelectorAll('li:not(.off)').length;
+    closeBook();
+    return n;
+  }
+
   function opa(el){ return +(el.style.opacity || (el.classList.contains('on') ? 1 : 0)); }
   function sign(){ return $('#sign').textContent; }
-  function winOn(){ return $('#place').classList.contains('on') && opa($('#place')) > 0.05; }
+  /* 只看 class 和透明度的話，PLACE[id] 拿不到圖、innerHTML 是空的也會過。
+     要確認裡面真的有一張畫。 */
+  function winOn(){
+    var pl = $('#place'), sv = pl.querySelector('svg');
+    return pl.classList.contains('on') && opa(pl) > 0.05 &&
+           !!sv && sv.children.length > 2;
+  }
+  var CREAM = '#FDFAF0';
+  function skyIsCream(){
+    return $('#sky').style.getPropertyValue('--sky1').toUpperCase() === CREAM;
+  }
 
   function main(){
     ok('一開始在首頁', !$('#v-home').classList.contains('hide'));
-    ok('首頁有七個遊戲', document.querySelectorAll('[data-go]').length === 7,
+    ok('首頁有七個遊戲加一個紀念章台', document.querySelectorAll('[data-go]').length === 8,
        document.querySelectorAll('[data-go]').length);
+    /* 每個遊戲都是站裡的一個地方。地名是小孩看到的入口，不可以漏掉。 */
+    var PLACES = {set:'售票口', read:'時刻表', pair:'置物櫃', day:'候車室',
+                  station:'月台', quest:'服務台', market:'出口', book:'紀念章台'};
+    var miss = '';
+    for (var pk in PLACES){
+      var btn = $('[data-go="' + pk + '"]');
+      var nm = btn && btn.querySelector('b');
+      /* 比的是 <b> 的第一段文字：卡片的大標就是地名，說明句在裡面的 <span> */
+      if (!nm || (nm.firstChild.textContent || '').trim() !== PLACES[pk]) miss += pk + ' ';
+    }
+    ok('八張卡片都寫著站裡的地名', !miss, miss);
+    ok('八張卡片都在首頁上',
+       document.querySelectorAll('#v-home [data-go]').length === 8,
+       document.querySelectorAll('#v-home [data-go]').length);
+    /* 章冊不可以攤在首頁上 */
+    ok('首頁看不到章冊', !$('#booklist') ||
+       $('#v-book').classList.contains('hide'));
 
     /* 同一個 origin 底下還有另一個遊戲。先把它的存檔放進去，
        最後再回來看有沒有被動到——不先放的話那個檢查是空集合，永遠綠。 */
@@ -71,24 +124,24 @@
     var NB = window.NB, NBV = window.NBV;
     try { localStorage.setItem(NB, NBV); } catch (e) {}
 
-    /* ---------- 月台大鐘：一張章都還沒蓋到的時候 ---------- */
+    /* ---------- 大廳的大鐘：一張章都還沒蓋到的時候 ---------- */
     /* 這一段只有在存檔乾淨的時候才成立，所以放在最前面。
        run.sh 每次都會把 profile 砍掉重來。 */
     chip('[data-tog="read"]');                     /* 打開讀數才量得到狀態 */
-    ok('首頁的月台大鐘撥得動', setTo(400), readState());
+    ok('首頁的大廳的大鐘撥得動', setTo(400), readState());
     ok('沒蓋到章的時刻，撥到了也沒反應', !winOn(), '視窗開著');
-    ok('沒蓋到章的時刻，站名牌不會換', sign() === '月台', sign());
+    ok('沒蓋到章的時刻，站名牌不會換', sign() === '大廳', sign());
     /* 差 1 分、差 5 分也一樣要沒反應：有反應的話針掃一圈就知道哪裡有東西 */
     ok('撥到 6:39', setTo(399), readState());
-    ok('沒蓋到章，差 1 分也沒反應', !winOn() && sign() === '月台', sign());
+    ok('沒蓋到章，差 1 分也沒反應', !winOn() && sign() === '大廳', sign());
     ok('撥到 3:15', setTo(195), readState());
-    ok('沒蓋到的集集，撥準了也沒反應', !winOn() && sign() === '月台', sign());
+    ok('沒蓋到的集集，撥準了也沒反應', !winOn() && sign() === '大廳', sign());
     ok('一張章都沒有的時候要講大鐘是幹嘛的',
        !$('#platnote').classList.contains('hide'));
-    ok('紀念章一開始是 0 / 2', $('#bookn').textContent === '0 / 2', $('#bookn').textContent);
+    ok('一張章都沒有', bookCount() === 0, bookCount());
     ok('還沒蓋到的格子會說去哪裡拿',
-       ($('#booklist').textContent || '').indexOf('走完兔子那一趟') >= 0,
-       $('#booklist').textContent);
+       bookText().indexOf('走完兔子那一趟') >= 0, bookText());
+    ok('紀念章台進得去又回得來', !$('#v-home').classList.contains('hide'));
     chip('[data-tog="read"]');                     /* 關回去，下面照原本的流程 */
 
     $('[data-go="set"]').click();                  /* 先進「把鐘撥撥看」 */
@@ -584,15 +637,27 @@
          ($('#donemsg').textContent || '').indexOf('自己讀出來') < 0, $('#donemsg').textContent);
       var skyEnd = $('#sky').style.getPropertyValue('--sky1');
       ok(lab + '最後一站的天色跟第一站不一樣（白天→夜晚）', skyEnd !== sky0, sky0 + ' → ' + skyEnd);
+      /* 四趟都要發章，小熊這趟發的是追分 */
+      var dtx = $('#gotstamp').textContent || '';
+      ok(lab + '走完拿到追分的章', !$('#gotstamp').classList.contains('hide') &&
+         dtx.indexOf('追分車站') >= 0, dtx);
+      ok(lab + '結果畫面有講追分章上的時刻', dtx.indexOf('8 點') >= 0, dtx);
       $('#homebtn').click();
-      ok(lab + '回首頁天色跟著月台大鐘，不是旅程留下來的',
-         winOn() || $('#sky').style.getPropertyValue('--sky1').toUpperCase() === '#FDFAF0',
+      /* 回首頁的天色由大鐘決定：撥在某張章上就是那一站的天色，不然回奶油底。
+         「有窗就放行」等於沒測——命中章的時候，就算天色還是旅程留下來的也會過。
+         這裡要的是雙向成立：有窗 ⟺ 不是奶油底。 */
+      ok(lab + '回首頁天色跟大鐘對得起來', winOn() !== skyIsCream(),
          $('#sky').style.getPropertyValue('--sky1') + '／窗 ' + winOn());
+      ok(lab + '回首頁大廳的背景回來了', $('#hall').classList.contains('on'));
       ok(lab + '回首頁情境條收起來', $('#scene').classList.contains('hide'));
       di++;
       return nextDiff();
     }
     var isSet = !$('#v-set').classList.contains('hide');
+    if (i === 0)
+      /* 旅程在戶外，天上要看得到日月。首頁是室內才關掉。 */
+      ok(lab + '旅程裡看得到太陽', +($('#orb').style.opacity || 0) > 0.3,
+         $('#orb').style.opacity);
     ok(lab + '第 ' + (i+1) + ' 站的玩法對', isSet === (DAYK[i] === 'set'), isSet ? 'set' : 'read');
     ok(lab + '第 ' + (i+1) + ' 站的進度是 ' + (i+1) + '/6',
        (isSet ? $('#count').textContent : $('#rcount').textContent) === (i+1) + ' / 6',
@@ -685,24 +750,27 @@
       ok(lab + '開著顯示讀數不算自己算出來的',
          ($('#donemsg').textContent || '').indexOf('自己') < 0, $('#donemsg').textContent);
       /* 走完有章的那幾趟要蓋到章，而且結果畫面要講清楚章在哪個時刻 */
-      if (key === 'station' || key === 'quest'){
-        var want = key === 'station' ? '菁桐車站' : '集集車站';
+      /* 四趟旅程各發一枚章。每一趟都要發，不然收集只帶得動其中幾關。 */
+      var WANT = {station:['菁桐車站', '6 點 40 分'], quest:['集集車站', '3 點 15 分'],
+                  market:['十分車站', '7 點 10 分']};
+      if (WANT[key]){
+        var want = WANT[key][0];
         var tx = $('#gotstamp').textContent || '';
         ok(lab + '走完蓋到一枚章', !$('#gotstamp').classList.contains('hide') &&
            tx.indexOf(want) >= 0, tx);
         /* 不管是第一次蓋到還是本來就有，都要講章上的時刻——
-           那是回月台撥大鐘的鑰匙，不講的話小孩不知道要撥去哪裡。 */
-        ok(lab + '結果畫面有講章上的時刻',
-           tx.indexOf(key === 'station' ? '6 點 40 分' : '3 點 15 分') >= 0, tx);
-      } else {
-        ok(lab + '沒有章的那一趟不會冒出章', $('#gotstamp').classList.contains('hide'));
+           那是回大廳撥大鐘的鑰匙，不講的話小孩不知道要撥去哪裡。 */
+        ok(lab + '結果畫面有講章上的時刻', tx.indexOf(WANT[key][1]) >= 0, tx);
       }
       $('#homebtn').click();
-      /* 回首頁的天色由月台大鐘決定：鐘停在某張章的時刻就是那一站的天色，
+      /* 回首頁的天色由大廳的大鐘決定：鐘停在某張章的時刻就是那一站的天色，
          不然回到奶油底。不可以是剛剛那一趟留下來的。 */
-      ok(lab + '回首頁天色跟著月台大鐘，不是旅程留下來的',
-         winOn() || $('#sky').style.getPropertyValue('--sky1').toUpperCase() === '#FDFAF0',
+      /* 回首頁的天色由大鐘決定：撥在某張章上就是那一站的天色，不然回奶油底。
+         「有窗就放行」等於沒測——命中章的時候，就算天色還是旅程留下來的也會過。
+         這裡要的是雙向成立：有窗 ⟺ 不是奶油底。 */
+      ok(lab + '回首頁天色跟大鐘對得起來', winOn() !== skyIsCream(),
          $('#sky').style.getPropertyValue('--sky1') + '／窗 ' + winOn());
+      ok(lab + '回首頁大廳的背景回來了', $('#hall').classList.contains('on'));
       ti++;
       return nextTrip();
     }
@@ -806,26 +874,43 @@
     }, 500);
   }
 
-  /* ---------- 月台大鐘：章都蓋到之後 ---------- */
+  /* ---------- 大廳的大鐘：章都蓋到之後 ---------- */
   /* 走到這裡，菁桐（06:40）和集集（15:15）都蓋到了。
      鐘面是 12 小時制，所以 15:15 要撥到 3:15 的位置。 */
   function homeTests(){
     $('#homebtn').click();
-    /* 先用**整點**難度測。月台大鐘如果跟著題目的難度走，長針只停得到 :00，
+    /* 先用**整點**難度測。大廳的大鐘如果跟著題目的難度走，長針只停得到 :00，
        6:40 永遠撥不到——章拿到了、結果畫面也叫他回月台，他照做卻什麼都沒有。
        這一條是整個獎勵會不會打不開的關鍵，要在最難的設定下驗。 */
     chip('[data-v="60"]');
-    ok('整點難度下，月台大鐘照樣撥得到 6:40', setTo(400), readState());
+    ok('整點難度下，大廳的大鐘照樣撥得到 6:40', setTo(400), readState());
     ok('整點難度下，風景照樣開得出來', winOn() && sign() === '菁桐車站', sign());
     chip('[data-v="30"]');
-    ok('半點難度下，月台大鐘照樣撥得到 3:15', setTo(195), readState());
+    ok('半點難度下，大廳的大鐘照樣撥得到 3:15', setTo(195), readState());
     ok('半點難度下，風景照樣開得出來', winOn() && sign() === '集集車站', sign());
     chip('[data-v="1"]');
-    ok('紀念章變成 2 / 2', $('#bookn').textContent === '2 / 2', $('#bookn').textContent);
+    /* 先讀首頁入口，再走進章台。順序反過來的話，章台重畫會把
+       「首頁入口沒即時更新」這個 bug 蓋掉。 */
+    ok('首頁的入口就會報蓋到幾個',
+       ($('#bookn').textContent || '').indexOf('4 / 4') >= 0, $('#bookn').textContent);
+    ok('四趟走完，四枚章都蓋到了', bookCount() === 4, bookCount());
+    var bt = bookText();
     ok('章上印著時刻（那就是鑰匙）',
-       ($('#booklist').textContent || '').indexOf('早上 6 點 40 分') >= 0 &&
-       ($('#booklist').textContent || '').indexOf('下午 3 點 15 分') >= 0,
-       $('#booklist').textContent);
+       bt.indexOf('早上 6 點 40 分') >= 0 && bt.indexOf('早上 8 點') >= 0 &&
+       bt.indexOf('下午 3 點 15 分') >= 0 && bt.indexOf('晚上 7 點 10 分') >= 0, bt);
+    /* 鐘面上兩枚章靠太近的話，兩個 ±5 分的範圍會疊在一起，
+       撥到中間會在兩個站之間跳。設計上要求至少差 12 分。 */
+    var dials = [], mm, re = /(早上|中午|下午|晚上|半夜|清晨)\s*(\d+)\s*點(?:\s*(\d+)\s*分)?/g;
+    while ((mm = re.exec(bt))) dials.push((+mm[2] % 12) * 60 + (+(mm[3] || 0)));
+    ok('章冊讀得出四個鐘面位置', dials.length === 4, dials.join(','));
+    var tooNear = '';
+    for (var a1 = 0; a1 < dials.length; a1++)
+      for (var b1 = a1 + 1; b1 < dials.length; b1++){
+        var dd = Math.abs(dials[a1] - dials[b1]);
+        dd = Math.min(dd, 720 - dd);
+        if (dd < 12) tooNear += dials[a1] + '↔' + dials[b1] + ' ';
+      }
+    ok('沒有兩枚章在鐘面上疊在一起', !tooNear, tooNear);
 
     ok('撥到 6:40', setTo(400), readState());
     ok('撥準了，風景出現', winOn());
@@ -836,20 +921,35 @@
     ok('撥到 6:36', setTo(396), readState());
     ok('差 4 分，風景淡淡的', winOn() && opa($('#place')) < 0.9,
        opa($('#place')));
-    ok('差 4 分，站名牌還沒換', sign() === '月台', sign());
-    /* 太陽是獨立圖層。不一起淡的話，它會比風景本身還顯眼。 */
-    ok('差 4 分，太陽也跟著淡', +($('#orb').style.opacity || 1) < 0.5,
-       $('#orb').style.opacity);
+    ok('差 4 分，站名牌還沒換', sign() === '大廳', sign());
+    /* 人在站房裡面，天上不該有一顆太陽飄著 */
+    ok('首頁看不到太陽', +($('#orb').style.opacity || 1) === 0, $('#orb').style.opacity);
 
+    /* 邊界：差 5 分還看得到一點，差 6 分就什麼都沒有 */
+    ok('撥到 6:45', setTo(405), readState());
+    ok('差 5 分還有一點影子', winOn(), opa($('#place')));
+    ok('撥到 6:46', setTo(406), readState());
+    ok('差 6 分就完全沒反應', !winOn(), opa($('#place')));
     ok('撥到 6:30', setTo(390), readState());
     ok('差 10 分，完全沒反應', !winOn(), opa($('#place')));
 
-    /* 15:15 的章有了，鐘面撥到 3:15 就開得出來 */
-    ok('撥到 3:15', setTo(195), readState());
-    ok('下午 3:15 的章，撥到 3:15 的位置就開得出來', winOn() && sign() === '集集車站', sign());
+    /* 四枚章都要撥得開，不是只驗其中兩枚 */
+    var OPEN = [[480, '追分車站'], [195, '集集車站'], [430, '十分車站'], [400, '菁桐車站']];
+    for (var oi = 0; oi < OPEN.length; oi++){
+      ok('撥到 ' + OPEN[oi][0], setTo(OPEN[oi][0]), readState());
+      ok(OPEN[oi][1] + '撥得開', winOn() && sign() === OPEN[oi][1], sign());
+      ok(OPEN[oi][1] + '開著的時候天色不是奶油底', !skyIsCream(),
+         $('#sky').style.getPropertyValue('--sky1'));
+    }
+
+    /* 十分（430）和菁桐（400）只差 30 分，中間那一段要兩邊都不理 */
+    ok('撥到 7:00', setTo(420), readState());
+    ok('兩枚章中間的那一段沒反應', !winOn() && sign() === '大廳', sign());
 
     ok('撥到 9:00', setTo(540), readState());
-    ok('沒有章的時刻一樣沒反應', !winOn() && sign() === '月台', sign());
+    ok('沒有章的時刻一樣沒反應', !winOn() && sign() === '大廳', sign());
+    ok('沒有章的時刻，天色回到奶油底', skyIsCream(),
+       $('#sky').style.getPropertyValue('--sky1'));
 
     /* 進遊戲要把風景收起來，不然會跟題目的鐘面打架。
        要在風景**開著**的時候進去才測得到，撥到沒風景的時刻再進去是白測的。 */
@@ -859,14 +959,14 @@
     ok('進遊戲風景收起來', !$('#place').classList.contains('on'));
     ok('進遊戲天色回到不透明', +($('#sky').style.opacity || 1) === 1,
        $('#sky').style.opacity);
+    ok('進遊戲大廳的背景收起來', !$('#hall').classList.contains('on'));
     $('#homebtn').click();
     ok('回首頁鐘停在剛剛的位置', readState() === 400, readState());
     ok('回首頁風景跟著回來', winOn());
+    ok('回首頁大廳的背景回來了', $('#hall').classList.contains('on'));
 
     ok('撥到 9:00', setTo(540), readState());
-    ok('沒有章的時刻，天色也要收回奶油底',
-       $('#sky').style.getPropertyValue('--sky1').toUpperCase() === '#FDFAF0',
-       $('#sky').style.getPropertyValue('--sky1'));
+
 
     /* 同一個 origin 底下還有另一個遊戲的存檔。只能有我們自己的 key。 */
     var NB = window.NB, NBV = window.NBV;

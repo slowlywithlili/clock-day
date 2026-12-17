@@ -73,13 +73,38 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
 .grp{font-size:16px;color:var(--muted);margin:2px 0 8px 6px}
 .grp + .menu{margin-top:0}
 
-/* 月台大鐘：掛在柱子上的木殼鐘。首頁就是月台。 */
-.platform{text-align:center;margin:0 0 14px}
-.platform .case{display:inline-block;padding:9px 9px 11px;border-radius:24px;
-  background:var(--surface2);border:2px solid var(--edge);box-shadow:0 5px 0 var(--track)}
+/* 站內大廳。首頁就是站房裡面：抬頭是橫梁，兩邊是柱子，腳下是磁磚地。
+   全部都很淡——卡片是不透明的，背景只負責在縫隙和邊緣撐出「在室內」的感覺，
+   不能跟字搶。只有首頁會出現。 */
+/* 柱子只在兩側的窄邊露出來，手機上是細細一條，平板才看得完整。
+   卡片是不透明的，背景能用的就只有這些縫。 */
+#hall{position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0;
+  transition:opacity .4s ease}
+#hall.on{opacity:1}
+#hall .pil{position:absolute;top:0;bottom:0;width:20px;border-right:2px solid var(--edge);
+  background:linear-gradient(90deg,var(--oat),var(--track) 75%)}
+#hall .pil.r{right:0;border-right:0;border-left:2px solid var(--edge);
+  background:linear-gradient(270deg,var(--oat),var(--track) 75%)}
+#hall .flo{position:absolute;left:0;right:0;bottom:0;height:92px;
+  border-top:3px solid var(--edge);
+  background:repeating-linear-gradient(90deg,var(--track) 0 44px,var(--hair) 44px 46px)}
+
+/* 大廳的牆：橫梁在上，牆面往下到腰線，大鐘從橫梁垂下來。
+   這一帶只有鐘和站名牌，是整個首頁唯一沒被卡片蓋住的地方，
+   「人在站房裡面」就只能靠這一段撐起來。 */
+.platform{text-align:center;width:100vw;margin:0 calc(50% - 50vw) 16px;
+  padding:0 12px 14px;background:var(--surface2);border-bottom:3px solid var(--edge)}
+.platform .beam{display:block;width:100vw;margin:0 -12px;height:16px;
+  background:var(--oat);border-bottom:2px solid var(--edge);
+  box-shadow:0 3px 0 rgba(0,0,0,.035)}
+.platform .rod{display:block;width:12px;height:22px;margin:0 auto;
+  background:var(--oat);border-left:2px solid var(--edge);border-right:2px solid var(--edge)}
+/* 鐘和站名牌要各自一行。本來靠 .post 這個 block 把它們隔開，
+   .post 拿掉之後兩個 inline-block 就並排了，看起來像兩塊招牌。 */
+.platform .case{display:block;width:fit-content;margin:0 auto;
+  padding:9px 9px 11px;border-radius:24px;
+  background:var(--surface);border:2px solid var(--edge);box-shadow:0 5px 0 var(--track)}
 .platform #slot-clock-home{display:block;width:min(52vw,182px);margin:0 auto}
-.platform .post{display:block;width:16px;height:22px;margin:0 auto;border-radius:0 0 5px 5px;
-  background:var(--oat);border:2px solid var(--edge);border-top:0}
 .sign{display:inline-block;margin:9px 0 0;padding:5px 18px;border-radius:12px;
   background:var(--surface);border:2px solid var(--edge);
   font-size:21px;font-weight:600;letter-spacing:.04em}
@@ -88,18 +113,20 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
    蓋到第一張之後站名自己會說話，這行就收起來。 */
 .platnote{font-size:15px;color:var(--muted);margin:8px 0 0}
 
-/* 紀念章：台灣車站真的有章可以蓋。章上印著時刻，那就是撥大鐘的鑰匙。 */
-.book{margin:0 0 16px}
-.bookh{font-size:16px;font-weight:400;color:var(--muted);margin:0 0 7px 6px}
-.bookh b{font-family:var(--num);font-weight:600;margin-left:5px}
-.booklist{list-style:none;padding:0;margin:0;display:grid;
-  grid-template-columns:repeat(auto-fit,minmax(154px,1fr));gap:9px}
-.booklist li{display:flex;align-items:center;gap:9px;padding:8px 11px;border-radius:18px;
+/* 紀念章：台灣車站真的有章可以蓋。章上印著時刻，那就是撥大鐘的鑰匙。
+   章冊放在自己的畫面裡（紀念章台），首頁只留一個入口——
+   首頁已經有大鐘、站名牌和風景窗，再攤開四格章就太長了，
+   而且「要走過去蓋章」本來就比較像真的車站。 */
+.bookintro{font-size:16px;color:var(--muted);margin:0 0 12px 6px;line-height:1.5}
+/* 一欄。兩欄的話「早上 6 點 40 分」會折成兩行，
+   章上的時刻是這整個機關的鑰匙，不能讓它看起來像是斷掉的。 */
+.booklist{list-style:none;padding:0;margin:0;display:grid;gap:11px}
+.booklist li{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:20px;
   background:var(--surface);border:1.5px solid var(--hair);text-align:left}
 .booklist li.off{background:none;border-style:dashed;border-color:var(--edge)}
-.booklist .mark{flex:none;width:44px;height:44px}
-.booklist .nm{display:block;font-size:17px;line-height:1.25}
-.booklist .tm{display:block;font-size:15px;color:var(--muted);line-height:1.3}
+.booklist .mark{flex:none;width:54px;height:54px}
+.booklist .nm{display:block;font-size:19px;line-height:1.25}
+.booklist .tm{display:block;font-size:16px;color:var(--muted);line-height:1.3}
 .booklist li.off .nm{color:var(--muted)}
 .menu .mi{flex:none;width:54px;height:54px}
 .menu b{display:block;font-weight:600;line-height:1.25}
@@ -235,6 +262,8 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 <body>
 <div id="sky"></div>
 <div id="orb"></div>
+<div id="hall" aria-hidden="true"><span class="pil"></span><span class="pil r"></span>
+<span class="flo"></span></div>
 
 <div class="wrap">
   <div class="top">
@@ -246,108 +275,136 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
   <!-- ============ 首頁 ============ -->
   <div id="v-home">
     <div class="platform">
+      <span class="beam"></span>
+      <span class="rod"></span>
       <span class="case"><span id="slot-clock-home"></span></span>
-      <span class="post"></span>
-      <p class="sign" id="sign">月台</p>
-      <p class="platnote hide" id="platnote">蓋到車站的章，就能用這個大鐘找到那一站</p>
+      <p class="sign" id="sign">大廳</p>
+      <p class="platnote" id="platnote">蓋到車站的章，就能用大廳的大鐘找到那一站</p>
     </div>
     <div id="place" aria-hidden="true"></div>
-    <section class="book">
-      <h2 class="bookh">紀念章<b id="bookn"></b></h2>
-      <ul class="booklist" id="booklist"></ul>
-    </section>
-    <p class="grp">先練基本功</p>
+    <p class="grp">在站裡</p>
     <button class="menu" data-go="set">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <circle cx="30" cy="30" r="25" fill="#FFFDF5" stroke="#E4DAC8" stroke-width="2.4"/>
-        <line class="hh" x1="30" y1="33" x2="30" y2="17" stroke-width="5" stroke-linecap="round"
-              transform="rotate(120 30 30)"/>
-        <line class="mh" x1="30" y1="34" x2="30" y2="11" stroke-width="3.6" stroke-linecap="round"
-              transform="rotate(30 30 30)"/>
-        <path d="M44 14 a17 17 0 0 1 4 9" stroke="#AEBDA4" stroke-width="2.6" fill="none" stroke-linecap="round"/>
-        <path d="M45 24 l3 -2 l3 3" stroke="#AEBDA4" stroke-width="2.6" fill="none"
-              stroke-linecap="round" stroke-linejoin="round"/>
-        <circle cx="30" cy="30" r="2.6" fill="#5E6A74"/>
+        <rect x="6" y="8" width="48" height="44" rx="6" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
+        <path d="M17 32 v-6 a13 13 0 0 1 26 0 v6 z" fill="#E6EFF5" stroke="#8FAEC2" stroke-width="2"
+              stroke-linejoin="round"/>
+        <circle cx="30" cy="24" r="6" fill="none" stroke="#9FBACB" stroke-width="1.6"/>
+        <path d="M30 24 v-3.5 M30 24 l3 1.5" stroke="#7FA0B6" stroke-width="1.6" stroke-linecap="round"/>
+        <rect x="12" y="32" width="36" height="6" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>
+        <g transform="rotate(-7 32 44)">
+          <rect x="21" y="38" width="22" height="12" rx="2.5" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.8"/>
+          <path d="M26 44 h12" stroke="#B08E4A" stroke-width="2.2" stroke-linecap="round"/>
+        </g>
       </svg>
-      <b>把鐘撥撥看<span>自己用手指把針轉到指定的時刻</span></b>
+      <b>售票口<span>跟站務員說你要幾點的車</span></b>
     </button>
     <button class="menu" data-go="read">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <circle cx="26" cy="26" r="21" fill="#FFFDF5" stroke="#E4DAC8" stroke-width="2.4"/>
-        <line class="hh" x1="26" y1="29" x2="26" y2="15" stroke-width="4.6" stroke-linecap="round"
-              transform="rotate(60 26 26)"/>
-        <line class="mh" x1="26" y1="30" x2="26" y2="9" stroke-width="3.4" stroke-linecap="round"
-              transform="rotate(270 26 26)"/>
-        <circle cx="26" cy="26" r="2.4" fill="#5E6A74"/>
-        <rect x="31" y="38" width="25" height="17" rx="5" fill="#FBE6B8"/>
-        <text x="43.5" y="47.5" font-family="Fredoka,system-ui,sans-serif" font-weight="700"
-              font-size="11" fill="#9A7334" text-anchor="middle" dominant-baseline="central">2:30</text>
+        <rect x="5" y="7" width="50" height="35" rx="4" fill="#FFFDF5" stroke="#DED3C0" stroke-width="2.2"/>
+        <path d="M5 16 h50" stroke="#DED3C0" stroke-width="1.8"/>
+        <circle cx="12" cy="11.5" r="3" fill="none" stroke="#C98357" stroke-width="1.5"/>
+        <path d="M12 11.5 v-2 M12 11.5 l1.6 1" stroke="#C98357" stroke-width="1.3" stroke-linecap="round"/>
+        <path d="M11 23 h11 M11 30 h11 M11 37 h11" stroke="#C98357" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M29 23 h19 M29 30 h13 M29 37 h16" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>
+        <path d="M18 42 v10 M42 42 v10" stroke="#8A7660" stroke-width="3.4" stroke-linecap="round"/>
       </svg>
-      <b>看鐘選時間<span>看鐘面，選出正確的時刻</span></b>
+      <b>時刻表<span>看大廳的鐘，找出對的那一班</span></b>
     </button>
     <button class="menu" data-go="pair">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <rect x="4" y="12" width="24" height="24" rx="6" fill="#FFFDF5" stroke="#E4DAC8" stroke-width="2.4"/>
-        <circle cx="16" cy="24" r="8" fill="none" stroke="#CFC3AE" stroke-width="1.6"/>
-        <line class="hh" x1="16" y1="26" x2="16" y2="19" stroke-width="2.8" stroke-linecap="round"
-              transform="rotate(90 16 24)"/>
-        <line class="mh" x1="16" y1="26" x2="16" y2="17" stroke-width="2" stroke-linecap="round"/>
-        <rect x="32" y="24" width="24" height="24" rx="6" fill="#FBF5E8" stroke="#E4DAC8" stroke-width="2.4"/>
-        <text x="44" y="36" font-family="Fredoka,system-ui,sans-serif" font-weight="700"
-              font-size="11" fill="#5E6A74" text-anchor="middle" dominant-baseline="central">3:00</text>
+        <rect x="7" y="6" width="46" height="48" rx="5" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
+        <g fill="#FFFDF5" stroke="#E4DAC8" stroke-width="1.7">
+          <rect x="11" y="10" width="17" height="13" rx="2"/>
+          <rect x="32" y="10" width="17" height="13" rx="2"/>
+          <rect x="11" y="27" width="17" height="13" rx="2"/>
+          <rect x="11" y="44" width="17" height="6" rx="2"/>
+          <rect x="32" y="44" width="17" height="6" rx="2"/>
+        </g>
+        <g fill="#8A7660">
+          <circle cx="25" cy="16.5" r="1.7"/><circle cx="46" cy="16.5" r="1.7"/>
+          <circle cx="25" cy="33.5" r="1.7"/>
+        </g>
+        <path d="M32 27 h17 v13 h-17 z" fill="#E6EFF5" stroke="#8FAEC2" stroke-width="1.7"/>
+        <circle cx="40.5" cy="33.5" r="5" fill="#FFFDF5" stroke="#9FBACB" stroke-width="1.5"/>
+        <path d="M40.5 33.5 v-3 M40.5 33.5 l2.6 1.4" stroke="#5B8AAC" stroke-width="1.5" stroke-linecap="round"/>
       </svg>
-      <b>時鐘配對<span>把鐘面和時刻配成一對</span></b>
+      <b>置物櫃<span>打開小門，把成對的找出來</span></b>
     </button>
-    <p class="grp">跟著走一趟</p>
+    <button class="menu" data-go="book">
+      <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
+        <rect x="5" y="36" width="50" height="18" rx="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
+        <rect x="9" y="40" width="18" height="10" rx="2" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.6"/>
+        <circle cx="18" cy="45" r="3.2" fill="none" stroke="#C98357" stroke-width="1.6"/>
+        <g transform="rotate(-10 40 22)">
+          <rect x="33" y="8" width="14" height="13" rx="3" fill="#E0D4C2" stroke="#8A7660" stroke-width="2"/>
+          <rect x="36" y="21" width="8" height="5" fill="#8A7660"/>
+          <rect x="31" y="26" width="18" height="8" rx="2" fill="#C98357" stroke="#9A6440" stroke-width="2"/>
+        </g>
+      </svg>
+      <b>紀念章台<span id="bookn">走完一趟就來蓋一個</span></b>
+    </button>
+    <p class="grp">搭車去</p>
     <button class="menu" data-go="day">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <circle cx="30" cy="30" r="24" fill="#FBE6B8"/>
-        <circle cx="19" cy="21" r="7" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.2"/>
-        <circle cx="41" cy="21" r="7" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2.2"/>
-        <ellipse cx="30" cy="33" rx="18" ry="16.5" fill="#EFE3CF" stroke="#B9A98F" stroke-width="2.2"/>
-        <ellipse cx="30" cy="39" rx="8.5" ry="6.4" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.6"/>
-        <circle cx="24" cy="29" r="2" fill="#4A5862"/><circle cx="36" cy="29" r="2" fill="#4A5862"/>
-        <ellipse cx="30" cy="36.5" rx="2.8" ry="2.1" fill="#4A5862"/>
+        <path d="M8 44 h44 M8 36 h44" stroke="#8A7660" stroke-width="4" stroke-linecap="round"/>
+        <path d="M12 44 v10 M48 44 v10" stroke="#8A7660" stroke-width="3.4" stroke-linecap="round"/>
+        <circle cx="30" cy="22" r="10" fill="#EFE3CF" stroke="#B9A98F" stroke-width="2.2"/>
+        <circle cx="21" cy="14" r="4.6" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
+        <circle cx="39" cy="14" r="4.6" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
+        <ellipse cx="30" cy="26" rx="5" ry="3.8" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.4"/>
+        <circle cx="26" cy="20" r="1.6" fill="#4A5862"/><circle cx="34" cy="20" r="1.6" fill="#4A5862"/>
+        <ellipse cx="30" cy="24.5" rx="1.9" ry="1.4" fill="#4A5862"/>
       </svg>
-      <b>小熊的一天<span>陪小熊從起床走到睡覺</span></b>
+      <b>候車室<span>小熊在這裡講他的一天</span></b>
     </button>
     <button class="menu" data-go="station">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <rect x="9" y="10" width="42" height="22" rx="5" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
-        <path d="M15 18 h12 M15 24 h12 M33 18 h12 M33 24 h12" stroke="#BBAE97" stroke-width="2.2"
-              stroke-linecap="round"/>
-        <path d="M12 50 h36" stroke="#CBDDB9" stroke-width="3.4" stroke-linecap="round"/>
-        <rect x="16" y="35" width="28" height="13" rx="4" fill="#BDD6E6" stroke="#6E93AC" stroke-width="2.2"/>
-        <circle cx="23" cy="48" r="2.6" fill="#6E93AC"/><circle cx="37" cy="48" r="2.6" fill="#6E93AC"/>
+        <path d="M4 13 h52" stroke="#8A7660" stroke-width="5" stroke-linecap="round"/>
+        <path d="M14 15 v18 M46 15 v18" stroke="#8A7660" stroke-width="3.2" stroke-linecap="round"/>
+        <rect x="4" y="33" width="52" height="11" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8"/>
+        <path d="M6 37 h48" stroke="#FBE6B8" stroke-width="3.4" stroke-linecap="round"/>
+        <path d="M4 50 h52 M4 55 h52" stroke="#9FAFB8" stroke-width="2.4"/>
+        <path d="M11 48 v9 M25 48 v9 M39 48 v9 M53 48 v9" stroke="#C3B49C" stroke-width="3.4"/>
+        <circle cx="30" cy="23" r="7" fill="#FFFDF5" stroke="#B9A98F" stroke-width="1.8"/>
+        <path d="M30 23 v-4 M30 23 l3 1.6" stroke="#5E6A74" stroke-width="1.7" stroke-linecap="round"/>
       </svg>
-      <b>兔子的小火車站<span>看時刻表，算還要等幾分鐘</span></b>
+      <b>月台<span>兔子要搭車去外婆家</span></b>
     </button>
     <button class="menu" data-go="quest">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <path d="M10 14 l20 -4 l20 4 v34 l-20 4 l-20 -4 z" fill="#FBF5E8" stroke="#DED3C0"
-              stroke-width="2.4" stroke-linejoin="round"/>
-        <path d="M17 24 q8 9 16 2 q7 -5 10 4" stroke="#C9A961" stroke-width="2.4" fill="none"
-              stroke-dasharray="4 3.5" stroke-linecap="round"/>
-        <path d="M39 38 l-4 -4 M39 38 l4 -4 M39 38 l-4 4 M39 38 l4 4" stroke="#C98357"
-              stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M30 29 v-8" stroke="#8A7660" stroke-width="3" stroke-linecap="round"/>
+        <circle cx="30" cy="14" r="8.5" fill="#BDD6E6" stroke="#7FA0B6" stroke-width="2"/>
+        <circle cx="30" cy="10.5" r="1.5" fill="#3A6B86"/>
+        <path d="M30 13.5 v5" stroke="#3A6B86" stroke-width="2.4" stroke-linecap="round"/>
+        <rect x="7" y="29" width="46" height="23" rx="3" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
+        <path d="M13 36 l8 -3 l9 3 l9 -3 v10 l-9 3 l-9 -3 l-8 3 z" fill="#FBF5E8"
+              stroke="#C9BBA2" stroke-width="1.6" stroke-linejoin="round"/>
+        <path d="M21 33 v10 M30 36 v10" stroke="#C9BBA2" stroke-width="1.4"/>
+        <path d="M36 40 l3 3 l5 -6" stroke="#C98357" stroke-width="2" fill="none"
+              stroke-linecap="round" stroke-linejoin="round"/>
       </svg>
-      <b>小狐狸的尋寶圖<span>石門幾點關，我們還有幾分鐘</span></b>
+      <b>服務台<span>小狐狸來拿一張尋寶圖</span></b>
     </button>
     <button class="menu" data-go="market">
       <svg class="mi" viewBox="0 0 60 60" aria-hidden="true">
-        <path d="M10 24 h40 l-4 -9 h-32 z" fill="#FACCC4" stroke="#C98B80" stroke-width="2.2"
-              stroke-linejoin="round"/>
-        <rect x="13" y="24" width="34" height="20" rx="4" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
-        <path d="M16 50 h28" stroke="#DED3C0" stroke-width="3" stroke-linecap="round"/>
-        <circle cx="30" cy="34" r="7" fill="#FBE6B8" stroke="#C9A961" stroke-width="2"/>
-        <path d="M30 30 v4 l3 2" stroke="#8C7340" stroke-width="2" fill="none"
+        <path d="M11 54 v-27 a19 19 0 0 1 38 0 v27 z" fill="#FBE6B8" stroke="#D9BE7E"
+              stroke-width="2.2" stroke-linejoin="round"/>
+        <path d="M17 54 v-25 a13 13 0 0 1 26 0 v25 z" fill="#FDF4DF" stroke="#E6D3A6" stroke-width="1.6"/>
+        <path d="M22 38 h14" stroke="#4A5862" stroke-width="2.8" stroke-linecap="round"/>
+        <path d="M31 33 l6 5 l-6 5" stroke="#4A5862" stroke-width="2.8" fill="none"
               stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M8 54 h44" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>
       </svg>
-      <b>貓頭鷹的夜市<span>再過幾分鐘是幾點，算得出來嗎</span></b>
+      <b>出口<span>出站就是貓頭鷹的夜市</span></b>
     </button>
   </div>
 
   <!-- ============ 把鐘撥撥看 ============ -->
+  <div id="v-book" class="hide">
+    <p class="bookintro" id="bookintro"></p>
+    <ul class="booklist" id="booklist"></ul>
+  </div>
+
   <div id="v-set" class="hide">
     <div id="slot-scene-set"></div>
     <div class="ask">
@@ -509,11 +566,21 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
    旅程裡的時刻是隨機抽的（免得小孩背答案），但章必須是一把記得住的鑰匙。
    abs 是從半夜零點算起的分鐘；鐘面是 12 小時制，所以 15:15 和凌晨 3:15
    在鐘面上是同一個位置——這不是 bug，真的鐘面就是分不出來的。 */
+/* 四枚章合起來是一天，也是一條由淺到深的坡：
+     菁桐 06:40  幾點幾分
+     追分 08:00  整點（最好撥，通常是第一枚）
+     集集 15:15  下午要換算成鐘面 3:15，再加一刻鐘
+     十分 19:10  晚上要換算成鐘面 7:10
+   鐘面上的位置要彼此隔開（目前最近的一對差 30 分），
+   不然兩個 ±5 分的範圍會疊在一起，撥到中間會跳來跳去。 */
 var STAMP = {
   jingtong: {n:'菁桐車站', abs: 400, why:'早班車',   from:'兔子'},    /* 06:40 */
-  jiji:     {n:'集集車站', abs: 915, why:'午後的光', from:'小狐狸'}    /* 15:15 */
+  zhuifen:  {n:'追分車站', abs: 480, why:'成功',     from:'小熊'},    /* 08:00 */
+  jiji:     {n:'集集車站', abs: 915, why:'午後的光', from:'小狐狸'},  /* 15:15 */
+  shifen:   {n:'十分車站', abs:1150, why:'天燈',     from:'貓頭鷹'}   /* 19:10 */
 };
-var STAMPS = ['jingtong', 'jiji'];
+/* 照一天的順序排，章冊讀起來就是從早到晚 */
+var STAMPS = ['jingtong', 'zhuifen', 'jiji', 'shifen'];
 function stampT(id){ return ((STAMP[id].abs % 720) + 720) % 720; }
 function stampWhen(id){ return dayPart(STAMP[id].abs) + ' ' + words(stampT(id)); }
 
@@ -1174,11 +1241,11 @@ var DAY = [
 
 var JOURNEY = {
   day:     {title:'小熊的一天',     stops: DAY,     unit:'站', vb:'讀',
-            doneh:'一天走完了',     again:'再陪小熊一天'},
+            doneh:'一天走完了',     again:'再陪小熊一天', stamp:'zhuifen'},
   station: {title:'兔子的小火車站', stops: STATION, unit:'站', vb:'算',
             doneh:'到外婆家了',     again:'再搭一次車', stamp:'jingtong'},
   market:  {title:'貓頭鷹的夜市',   stops: MARKET,  unit:'攤', vb:'算',
-            doneh:'攤子收完了',     again:'再擺一次攤'},
+            doneh:'攤子收完了',     again:'再擺一次攤', stamp:'shifen'},
   quest:   {title:'小狐狸的尋寶圖', stops: QUEST,   unit:'關', vb:'算',
             doneh:'寶藏拿到了',     again:'再去找一次', stamp:'jiji'}
 };
@@ -1456,10 +1523,11 @@ function homeTick(){
   if (!hit){
     pl.classList.remove('on');
     pl.style.opacity = '';
-    sign.textContent = '月台';
+    sign.textContent = '大廳';
     sign.classList.remove('found');
     paintSky(null);
     $('sky').style.opacity = 1;
+    $('orb').style.opacity = 0;  /* 人在站房裡面，天上不該有一顆太陽飄著 */
     return;
   }
   /* 差五分鐘就淡淡浮出來，撥準了才完全顯現。這會逼他去微調分針——
@@ -1468,29 +1536,41 @@ function homeTick(){
   if (S.place !== hit.id){ pl.innerHTML = PLACE[hit.id]; S.place = hit.id; }
   pl.classList.add('on');
   pl.style.opacity = op.toFixed(2);
-  sign.textContent = hit.d === 0 ? STAMP[hit.id].n : '月台';
+  sign.textContent = hit.d === 0 ? STAMP[hit.id].n : '大廳';
   sign.classList.toggle('found', hit.d === 0);
   paintSky(STAMP[hit.id].abs);
-  /* 太陽是獨立圖層，paintSky() 會把它設成白天的正常亮度。
-     不一起淡的話，鐘一進到提示範圍，太陽就整顆以全亮度跳出來， 
-     比風景本身還顯眼——等於直接告訴他「這附近有東西」。 */
   $('sky').style.opacity = op.toFixed(2);
-  $('orb').style.opacity = (+$('orb').style.opacity * op).toFixed(3);
+  $('orb').style.opacity = 0;    /* 人在站房裡面，天上不該有一顆太陽飄著 */
+}
+
+function stampCount(){
+  var n = 0, i;
+  for (i = 0; i < STAMPS.length; i++) if (hasStamp(STAMPS[i])) n++;
+  return n;
 }
 
 function paintBook(){
-  var h = '', i, got = 0;
+  var h = '', i, got = stampCount();
   for (i = 0; i < STAMPS.length; i++){
     var id = STAMPS[i], on = hasStamp(id);
-    if (on) got++;
     h += '<li class="' + (on ? '' : 'off') + '">' + markSVG(id, on) +
          '<span><span class="nm">' + (on ? STAMP[id].n : '還沒蓋到') + '</span>' +
          '<span class="tm">' + (on ? stampWhen(id) : '走完' + STAMP[id].from + '那一趟') +
          '</span></span></li>';
   }
   $('booklist').innerHTML = h;
-  $('bookn').textContent = got + ' / ' + STAMPS.length;
-  $('platnote').classList.toggle('hide', got > 0);
+  $('bookintro').textContent = got
+    ? '章上印著一個時刻。回大廳把大鐘撥到那個時刻，就看得到那一站。'
+    : '走完一趟，就會在這裡蓋到那一站的章。';
+  $('bookn').textContent = got
+    ? '蓋到 ' + got + ' / ' + STAMPS.length + '，撥大鐘就看得到那一站'
+    : '走完一趟就來蓋一個';
+  /* 不要在蓋到第一枚之後就把這行收掉。小孩走完一趟回到首頁，
+     面對的是一座還寫著「大廳」的鐘——結果畫面講過的話他未必記得，
+     而入口卡片要捲到第四張才看得到。首頁本來就只有這一條灰字，留著不佔位子。 */
+  $('platnote').textContent = got
+    ? '把大鐘撥到章上的時刻，就看得到那一站'
+    : '蓋到車站的章，就能用大廳的大鐘找到那一站';
 }
 
 /* 一天的天色。m 是從半夜零點算起的分鐘，兩個相鄰時刻之間做線性補間。
@@ -1949,7 +2029,18 @@ var MARK = {
   jiji:     '<path d="M22 8 l14 9 h-28 z" stroke-linejoin="round"/>' +
             '<path d="M12 17 v16 h20 v-16" />' +
             '<path d="M18 22 h8 v11 h-8 z" />' +
-            '<path d="M6 36 h32" />'
+            '<path d="M6 36 h32" />',
+  /* 追分：山牆加一塊「成功」的木牌 */
+  zhuifen:  '<path d="M22 7 l13 11 h-26 z" stroke-linejoin="round"/>' +
+            '<path d="M11 18 v15 h22 v-15" />' +
+            '<path d="M16 23 h5 v5 h-5 z M24 23 h5 v5 h-5 z" />' +
+            '<path d="M15 33 h14 v-5" />' +
+            '<path d="M7 36 h30 M22 11 v4" />',
+  /* 十分：鐵軌穿過老街，天上飄著天燈 */
+  shifen:   '<path d="M14 36 l4 -16 M30 36 l-4 -16" />' +
+            '<path d="M13 30 h18 M15 24 h14" />' +
+            '<path d="M8 22 v-8 h7 v8 M29 22 v-8 h7 v8" />' +
+            '<path d="M19 8 h6 l1.5 6 h-9 z" stroke-linejoin="round"/>'
 };
 function markSVG(id, on){
   if (!on)
@@ -1983,12 +2074,13 @@ var PLACE = {
       '<rect x="124" y="162" width="22" height="20" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
       '<rect x="156" y="162" width="22" height="20" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
       '<rect x="190" y="160" width="26" height="38" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
-      '<rect x="244" y="138" width="92" height="7" rx="3" fill="#8A7660"/>' +
-      '<path d="M252 145 v52 M300 145 v52 M330 145 v52" stroke="#8A7660" stroke-width="4" ' +
+      /* 月台雨棚：一邊落柱、一邊搭在站房上，鐘掛在棚下 */
+      '<path d="M226 136 L344 142 L344 150 L226 144 z" fill="#8A7660"/>' +
+      '<path d="M338 150 v48" stroke="#8A7660" stroke-width="5" stroke-linecap="round"/>' +
+      '<circle cx="286" cy="158" r="10" fill="#FFFDF5" stroke="#8A7660" stroke-width="2.4"/>' +
+      '<path d="M286 158 v-5 M286 158 l3 2" stroke="#60513F" stroke-width="2" fill="none" ' +
         'stroke-linecap="round"/>' +
-      '<circle cx="290" cy="156" r="11" fill="#FFFDF5" stroke="#8A7660" stroke-width="2.4"/>' +
-      '<path d="M290 150 v6 l4 3" stroke="#60513F" stroke-width="2" fill="none" ' +
-        'stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="M286 148 v-5" stroke="#8A7660" stroke-width="2.4"/>' +
     '</g>' +
     '<path d="M0 206 H400 M0 214 H400" stroke="#9FAFB8" stroke-width="3.4"/>' +
     '<path d="M14 202 v16 M54 202 v16 M94 202 v16 M134 202 v16 M174 202 v16 M214 202 v16 ' +
@@ -2021,6 +2113,62 @@ var PLACE = {
     '<path d="M0 208 H400 M0 216 H400" stroke="#9FAFB8" stroke-width="3.4"/>' +
     '<path d="M20 204 v16 M62 204 v16 M104 204 v16 M146 204 v16 M188 204 v16 M230 204 v16 ' +
       'M272 204 v16 M314 204 v16 M356 204 v16 M396 204 v16" stroke="#C3B49C" stroke-width="5"/>' +
+    '</svg>',
+
+  /* 追分：台中海線的木造站房，早上八點的光。月台上立著「成功」的木牌。 */
+  zhuifen:
+    '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<path d="M0 150 L80 118 L160 148 L250 116 L330 150 L400 128 V220 H0 z" fill="#CFDCC4" opacity=".55"/>' +
+    '<path d="M0 178 L90 160 L180 180 L270 158 L350 182 L400 166 V220 H0 z" fill="#B7CCA4" opacity=".7"/>' +
+    '<g>' +
+      '<path d="M118 142 L212 98 L306 142 z" fill="#8A7660" stroke="#6B5B48" stroke-width="2" ' +
+        'stroke-linejoin="round"/>' +
+      '<path d="M128 142 h168 v9 h-168 z" fill="#6B5B48"/>' +
+      '<rect x="134" y="151" width="156" height="52" fill="#FBF5E8" stroke="#B9A98F" stroke-width="2"/>' +
+      '<rect x="148" y="163" width="24" height="22" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="182" y="163" width="24" height="22" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="248" y="161" width="28" height="42" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+      '<rect x="176" y="118" width="60" height="17" rx="3" fill="#FBF5E8" stroke="#B9A98F" stroke-width="1.8"/>' +
+      '<path d="M212 98 v-12" stroke="#6B5B48" stroke-width="3" stroke-linecap="round"/>' +
+    '</g>' +
+    '<g>' +
+      '<path d="M62 203 v-44" stroke="#8A7660" stroke-width="7" stroke-linecap="round"/>' +
+      '<rect x="36" y="146" width="52" height="26" rx="4" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="2"/>' +
+      '<path d="M48 159 h28 M62 152 v14" stroke="#B08E4A" stroke-width="2.6" stroke-linecap="round"/>' +
+    '</g>' +
+    '<path d="M0 206 H400 M0 214 H400" stroke="#9FAFB8" stroke-width="3.4"/>' +
+    '<path d="M16 202 v16 M58 202 v16 M100 202 v16 M142 202 v16 M184 202 v16 M226 202 v16 ' +
+      'M268 202 v16 M310 202 v16 M352 202 v16 M394 202 v16" stroke="#C3B49C" stroke-width="5"/>' +
+    '</svg>',
+
+  /* 十分：鐵軌就在老街中間，兩邊是店家，天上飄著天燈。晚上七點十分。 */
+  shifen:
+    '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<path d="M0 120 L70 92 L150 118 L240 90 L320 120 L400 100 V220 H0 z" fill="#B9B6C9" opacity=".5"/>' +
+    /* 天燈：往上飄，越高越小越淡 */
+    '<g fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.6" stroke-linejoin="round">' +
+      '<path d="M92 44 h14 l3 13 h-20 z" opacity=".55"/>' +
+      '<path d="M186 26 h11 l2.5 10 h-16 z" opacity=".4"/>' +
+      '<path d="M268 52 h16 l3.5 14 h-23 z" opacity=".7"/>' +
+      '<path d="M330 34 h12 l2.5 11 h-17 z" opacity=".45"/>' +
+    '</g>' +
+    /* 兩邊的店家 */
+    '<g>' +
+      '<path d="M0 108 h128 v96 H0 z" fill="#F3E7D2" stroke="#B9A98F" stroke-width="2"/>' +
+      '<path d="M-4 108 h140 v12 h-140 z" fill="#C98357"/>' +
+      '<rect x="16" y="134" width="34" height="30" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.8"/>' +
+      '<rect x="68" y="134" width="34" height="30" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.8"/>' +
+      '<rect x="40" y="176" width="40" height="28" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+      '<path d="M272 108 h132 v96 h-132 z" fill="#F3E7D2" stroke="#B9A98F" stroke-width="2"/>' +
+      '<path d="M268 108 h140 v12 h-140 z" fill="#AEBDA4"/>' +
+      '<rect x="292" y="134" width="34" height="30" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.8"/>' +
+      '<rect x="344" y="134" width="34" height="30" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.8"/>' +
+      '<rect x="316" y="176" width="40" height="28" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+    '</g>' +
+    /* 鐵軌從老街中間穿出來，往畫面前方張開 */
+    '<path d="M186 118 L150 220 M214 118 L250 220" stroke="#9FAFB8" stroke-width="4"/>' +
+    '<path d="M188 132 h24 M186 150 h28 M182 172 h36 M177 198 h46" ' +
+      'stroke="#C3B49C" stroke-width="5" stroke-linecap="round"/>' +
     '</svg>'
 };
 
@@ -2120,9 +2268,9 @@ function finish(){
       var fresh = giveStamp(J.stamp);
       $('gotstamp').innerHTML = fresh
         ? markSVG(J.stamp, true) + '<span>蓋到「' + STAMP[J.stamp].n + '」的章了。' +
-          '回月台把大鐘撥到 ' + stampWhen(J.stamp) + ' 看看。</span>'
+          '回大廳把大鐘撥到 ' + stampWhen(J.stamp) + ' 看看。</span>'
         : markSVG(J.stamp, true) + '<span>「' + STAMP[J.stamp].n + '」的章你已經有了。' +
-          '回月台把大鐘撥到 ' + stampWhen(J.stamp) + '，就看得到。</span>';
+          '回大廳把大鐘撥到 ' + stampWhen(J.stamp) + '，就看得到。</span>';
       $('gotstamp').classList.remove('hide');
     }
     go('done');
@@ -2149,8 +2297,10 @@ function finish(){
 }
 
 /* ---------- 換畫面 ---------- */
-var VIEWS = ['home', 'set', 'read', 'gap', 'pair', 'done'];
-var TITLES = {home:'滴答小站', set:'把鐘撥撥看', read:'看鐘選時間', pair:'時鐘配對',
+var VIEWS = ['home', 'book', 'set', 'read', 'gap', 'pair', 'done'];
+/* 每個遊戲都是站裡的一個地方。旅程的標題還是故事名
+   （go() 會用 S.story.key 蓋過去），進去之後就是「小熊的一天」。 */
+var TITLES = {home:'滴答小站', book:'紀念章台', set:'售票口', read:'時刻表', pair:'置物櫃',
               day:'小熊的一天', station:'兔子的小火車站', market:'貓頭鷹的夜市',
               quest:'小狐狸的尋寶圖', done:'玩完了'};
 
@@ -2170,6 +2320,8 @@ function go(v, keep){
   if (ss) ss.appendChild($('scene'));
   $('scene').classList.toggle('hide', !S.story || !ss);
   if (!S.story) paintSky(null);
+  $('hall').classList.toggle('on', v === 'home');
+  if (v === 'book') paintBook();
   if (v === 'home'){
     S.t = SAVE.clock;
     paintBook();
@@ -2177,6 +2329,7 @@ function go(v, keep){
   } else {
     $('place').classList.remove('on');
     $('sky').style.opacity = 1;
+    $('orb').style.opacity = '';
   }
   /* keep＝劇情模式自己在 set / read 之間走，不可以把進度重設掉 */
   if (!keep && (v === 'set' || v === 'read' || v === 'pair')){
