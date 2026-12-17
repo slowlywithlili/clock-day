@@ -13,8 +13,10 @@
 | | |
 |---|---|
 | 程式碼 | `index.html` — 單一檔案，CSS / JS / SVG 全部內嵌 |
-| 測試 | `tests/run.sh`（headless Chrome，24 項）|
-| 線上 | 還沒部署 |
+| 測試 | `tests/run.sh`（headless Chrome，110 項）|
+| 線上 | https://slowlywithlili.github.io/clock-day/ |
+| repo | `slowlywithlili/clock-day`，分支 `main`，GitHub Pages 自動部署（約 45 秒）|
+| 推送帳號 | `ppmonkeyLiao`（跟乘乘熱氣球同一個）|
 
 ---
 
@@ -160,7 +162,7 @@ SVG 畫的指針，螢幕閱讀器完全讀不到。鐘面卡片要寫 `aria-lab
 
 ## 上線前一定要處理
 
-1. **localStorage 的 key 一定要跟乘乘熱氣球分開。**
+1. **localStorage 的 key 一定要跟乘乘熱氣球分開。**（這一條現在是真的了，兩個站都上線了。）
    `slowlywithlili.github.io/mul99/` 和 `slowlywithlili.github.io/clock-day/` 是**同一個 origin**，
    共用同一份 localStorage。這邊寫壞了會毀掉小孩在乘乘熱氣球累積的貼紙和小綠點。
    - key 一律加前綴（例如 `lili.clock.v1`）
@@ -200,3 +202,21 @@ tests/run.sh          # 110 項，看 document.title 是 CLOCK OK(n)
 
 **headless Chrome 的版面寬度永遠是 500**，`--window-size` 不影響版面只影響截圖裁切。
 要量真實寬度的版面，把頁面放進 `<iframe width=N>` 宿主，讓內層寫 `parent.document.title`。
+
+---
+
+## 部署
+
+```bash
+cd ~/personal/clock-day && git push origin main       # 約 45 秒後生效
+curl -s "https://slowlywithlili.github.io/clock-day/?cb=$RANDOM" -o /tmp/live.html
+```
+
+推完要**驗證線上**：用 Python 比對線上和本機的位元組，不要用 shell 的 grep 吃中文
+（zsh 會丟 `character not in range`）。
+
+推之前確認作用中的帳號是 `ppmonkeyLiao`：
+
+```bash
+gh auth status | grep -A1 ppmonkeyLiao      # 要看到 Active account: true
+```
