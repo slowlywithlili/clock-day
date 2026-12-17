@@ -1,0 +1,168 @@
+<script>
+(function(){
+  var T_bad = [], T_n = 0;
+  window.addEventListener('error', function(e){ T_bad.push('JS錯誤: ' + e.message); });
+  function ok(name, cond, extra){
+    T_n++;
+    if (!cond) T_bad.push(name + (extra ? ' (' + extra + ')' : ''));
+  }
+  var $ = function(s){ return document.querySelector(s); };
+  function chip(sel){ $(sel).click(); }
+  function readState(){
+    var m = /鐘面 (\d+):(\d+)/.exec(document.getElementById('dbg').textContent || '');
+    return m ? (+m[1] % 12) * 60 + (+m[2]) : -1;
+  }
+  function target(){
+    var t = document.getElementById('target').textContent;
+    var m = /(\d+)點(?:(\d+)分)?/.exec(t);
+    return m ? (+m[1] % 12) * 60 + (+(m[2] || 0)) : -1;
+  }
+  function svgXY(ang, r){
+    var sv = document.getElementById('clock'), b = sv.getBoundingClientRect();
+    var k = b.width / 200, rad = (ang - 90) * Math.PI / 180;
+    return { x: b.left + (100 + r * Math.cos(rad)) * k, y: b.top + (100 + r * Math.sin(rad)) * k };
+  }
+  function pev(type, ang, r){
+    var p = svgXY(ang, r);
+    document.getElementById('clock').dispatchEvent(new PointerEvent(type, {
+      bubbles: true, cancelable: true, pointerId: 7, pointerType: 'touch',
+      clientX: p.x, clientY: p.y
+    }));
+  }
+  /* 從目前長針角度，沿著圓周一路拖到 toAng（分段送 move，模擬真的手指） */
+  function dragTo(fromAng, toAng, r, steps){
+    pev('pointerdown', fromAng, r);
+    var d = toAng - fromAng, i;
+    for (i = 1; i <= steps; i++) pev('pointermove', fromAng + d * i / steps, r);
+    pev('pointerup', toAng, r);
+  }
+  function setTo(mins){
+    /* 用微調鈕把鐘面撥到指定時刻，當作各測試的起點 */
+    var guard = 0;
+    while (readState() % 60 !== mins % 60 && guard++ < 70) $('[data-act="m+"]').click();
+    guard = 0;
+    while (readState() !== mins && guard++ < 14) $('[data-act="h+"]').click();
+  }
+
+  setTimeout(function(){
+    chip('[data-tog="read"]');                     /* 打開讀數才量得到狀態 */
+    ok('讀數面板打開', readState() >= 0, '讀到 ' + readState());
+
+    /* 1. 預設 5 分精度：長針 ＋12 下＝走一圈，時針要跟著進位一小時 */
+    chip('[data-v="5"]');
+    setTo(3 * 60 + 0);
+    ok('起點 3:00', readState() === 180, readState());
+    for (var i = 0; i < 12; i++) $('[data-act="m+"]').click();
+    ok('長針轉一圈後進位到 4:00', readState() === 240, readState());
+
+    /* 2. 短針只改「幾點」，分不會被動到 */
+    setTo(3 * 60 + 45);
+    ok('起點 3:45', readState() === 225, readState());
+    $('[data-act="h+"]').click();
+    ok('短針＋1 變 4:45，分沒被動到', readState() === 285, readState());
+    $('[data-act="h-"]').click();
+    ok('短針−1 回到 3:45', readState() === 225, readState());
+
+    /* 3. 11:55 → 12:00：長針跨過 12，小時要往前翻 */
+    setTo(11 * 60 + 55);
+    ok('起點 11:55', readState() === 715, readState());
+    $('[data-act="m+"]').click();
+    ok('11:55 ＋5 分變 12:00', readState() === 0, readState());
+
+    /* 4. 12:00 → 11:55：逆向跨 12 也要對 */
+    $('[data-act="m-"]').click();
+    ok('12:00 −5 分回到 11:55', readState() === 715, readState());
+
+    /* 5. 拖長針：從 0 分順時針拖到 15 分 */
+    setTo(2 * 60 + 0);
+    dragTo(0, 90, 80, 10);
+    ok('拖長針到 3 的位置＝2:15', readState() === 135, readState());
+
+    /* 6. 拖長針逆時針越過 12：2:15 → 1:50 */
+    dragTo(90, -60, 80, 14);
+    ok('逆時針拖過 12 變 1:50', readState() === 110, readState());
+
+    /* 7. 鬆手不送出：拖完之後還停在作答中 */
+    ok('鬆手後按鈕還是「好了」', $('#gobtn').textContent === '好了', $('#gobtn').textContent);
+    ok('鬆手後沒有跳評語', $('#note').textContent.indexOf('對了') < 0, $('#note').textContent);
+
+    /* 8. 撥錯按「好了」：要給提示，不是直接給答案，也不會自己跳下一題 */
+    var tg = target();
+    setTo((tg + 65) % 720);
+    $('#gobtn').click();
+    ok('撥不對時給的提示用「慢慢來」開頭', $('#note').textContent.indexOf('慢慢來') === 0, $('#note').textContent);
+    ok('撥不對時沒有跳下一題', target() === tg, '題目變了');
+    ok('提示裡不出現「錯」', $('#note').textContent.indexOf('錯') < 0, $('#note').textContent);
+
+    /* 9. 撥對按「好了」：給評語＋變成下一題 */
+    setTo(tg);
+    $('#gobtn').click();
+    ok('撥對了給評語', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
+    ok('撥對後按鈕變下一題', /下一題|看結果/.test($('#gobtn').textContent), $('#gobtn').textContent);
+
+    /* 10. 短針提示不能用「選比較小的數字」這種到 12 點就壞掉的捷徑 */
+    chip('[data-v="60"]');
+    var txt = '';
+    for (var k = 0; k < 24; k++){
+      setTo(0);                                   /* 12 點整 */
+      $('[data-act="hint"]').click();
+      txt += $('#note').textContent + '｜';
+      if (target() === 0) break;
+      $('#gobtn').click(); $('#gobtn').click();   /* 換下一題再試 */
+    }
+    ok('提示不講「比較小」', txt.indexOf('比較小') < 0, txt.slice(0, 60));
+
+    /* 11. 1 分精度切得過去 */
+    chip('[data-v="1"]');
+    setTo(5 * 60);
+    $('[data-act="m+"]').click();
+    ok('1 分精度一次走一分鐘', readState() === 301, readState());
+
+    /* 12. 指針真的畫在鐘面上（transform-origin 套兩遍的話筆尖會飛出去） */
+    chip('[data-v="5"]');
+    setTo(3 * 60 + 40);
+    var sv = document.getElementById('clock'), fb = sv.getBoundingClientRect();
+    ['#hhand line', '#mhand line'].forEach(function(sel){
+      var b = document.querySelector(sel).getBoundingClientRect();
+      ok(sel + ' 畫在鐘面裡',
+         b.width > 2 && b.height > 2 &&
+         b.left >= fb.left - 2 && b.right <= fb.right + 2 &&
+         b.top >= fb.top - 2 && b.bottom <= fb.bottom + 2,
+         'hand=' + [b.left, b.top, b.right, b.bottom].map(function(v){ return v.toFixed(0); }).join(',') +
+         ' face=' + [fb.left, fb.top, fb.right, fb.bottom].map(function(v){ return v.toFixed(0); }).join(','));
+    });
+
+    /* 13. 短針區塊的標籤不可以壓到任何一根針（它是鷹架，不是遮擋物） */
+    chip('[data-tog="arc"]');
+    var clash = '';
+    [0, 20, 40, 100, 220, 340, 460, 580, 700].forEach(function(t){
+      setTo(t);
+      var lb = document.getElementById('arctext').getBoundingClientRect();
+      ['#hhand line', '#mhand line'].forEach(function(sel){
+        var hb = document.querySelector(sel).getBoundingClientRect();
+        if (lb.left < hb.right && lb.right > hb.left && lb.top < hb.bottom && lb.bottom > hb.top)
+          clash += t + ' 分撞到 ' + sel + '；';
+      });
+    });
+    ok('短針區塊標籤不壓到指針', clash === '', clash);
+    chip('[data-tog="arc"]');
+
+    /* 14. 整點難度出的題目一定是整點 */
+    chip('[data-v="60"]');
+    var allHour = true;
+    for (var j = 0; j < 8; j++){
+      if (target() % 60 !== 0) allHour = false;
+      setTo(target()); $('#gobtn').click(); $('#gobtn').click();
+    }
+    ok('整點難度只出整點的題目', allHour);
+
+    document.title = T_bad.length
+      ? 'CLOCK BAD(' + T_bad.length + '/' + T_n + ') ' + T_bad[0]
+      : 'CLOCK OK(' + T_n + ')';
+    var pre = document.createElement('pre');
+    pre.id = 'out';
+    pre.textContent = T_bad.length ? T_bad.join('\n') : '全部通過：' + T_n + ' 項';
+    document.body.appendChild(pre);
+  }, 120);
+})();
+</script>

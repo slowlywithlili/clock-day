@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>撥鐘原型</title>
+<style>
+:root{
+  /* 沿用乘乘熱氣球的色票 */
+  --bg:#FDFAF0; --dot:#F5EEDC; --surface:#FFFFFA; --surface2:#FBF5E8;
+  --ink:#4A5862; --muted:#8C99A3; --edge:#DED3C0; --hair:#EBE2D2; --track:#F2EBDA;
+  --shadow:rgba(140,118,76,.10);
+  --sun:#FBE6B8; --tomato:#FACCC4; --mint:#CBDDB9; --grape:#DBD3E9; --sky:#BDD6E6; --peach:#FBD2B2;
+  --blue:#7FA0B6; --oat:#E0D4C2; --sage:#AEBDA4; --on-color:#3A4650; --emph:#3A6B86;
+  /* 兩根針：顏色 + 長短 + 粗細 三重區分，不只靠顏色 */
+  --hour:#C98357; --minute:#5B8AAC;
+  --zh:'Huninn','Noto Sans TC','PingFang TC','Microsoft JhengHei',system-ui,sans-serif;
+  --num:'Fredoka','Huninn','Arial Rounded MT Bold',system-ui,sans-serif;
+  color-scheme:light; box-sizing:border-box;
+}
+*,*::before,*::after{box-sizing:inherit}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--ink);font-family:var(--zh);font-size:21px;line-height:1.55;
+  -webkit-text-size-adjust:100%;
+  padding:env(safe-area-inset-top,0) 12px calc(env(safe-area-inset-bottom,0) + 12px);
+  display:flex;flex-direction:column;align-items:center;
+}
+.wrap{width:100%;max-width:430px;display:flex;flex-direction:column;flex:1}
+
+h1{font-size:25px;margin:14px 0 2px;text-align:center;letter-spacing:.5px}
+/* 解說句放在標題下面，不放畫面最底下 */
+.helper{text-align:center;color:var(--muted);font-size:17px;margin:0 0 10px}
+
+.ask{
+  background:var(--surface);border:1.5px solid var(--hair);border-radius:20px;
+  box-shadow:0 5px 15px var(--shadow);padding:10px 14px;text-align:center;margin-bottom:10px;
+}
+.ask .lead{font-size:19px;color:var(--muted);display:block;line-height:1.3}
+.ask .time{font-family:var(--num);font-weight:700;font-size:44px;line-height:1.15;color:var(--on-color)}
+.ask .time .u{font-family:var(--zh);font-size:26px;font-weight:400;color:var(--muted);margin:0 2px}
+.count{font-family:var(--num);font-weight:600;font-size:17px;color:var(--muted);float:right}
+
+.clockbox{display:grid;place-items:center;margin:0 auto}
+svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user-select:none;-webkit-user-select:none}
+/* 不要設 transform-origin：SVG 的 rotate(角度 cx cy) 自己帶圓心，
+   再加一次 transform-origin 等於把圓心套兩遍，指針會被平移出畫面。 */
+.anim .hand{transition:transform .22s cubic-bezier(.3,1.2,.5,1)}
+@media (prefers-reduced-motion:reduce){.anim .hand{transition:none}}
+
+/* 一個畫面只留一句灰字：說明句和提示句共用同一個位置，不會互相疊 */
+.note{min-height:3.1em;margin:8px 0 0;text-align:center;font-size:18px;color:var(--muted);line-height:1.45}
+.note.good{color:var(--emph)}
+
+.tune{display:flex;justify-content:center;gap:10px;margin-top:8px}
+.tunegrp{display:flex;align-items:center;gap:6px;background:var(--surface2);border:1.5px solid var(--hair);border-radius:999px;padding:4px 6px}
+.tunegrp .lab{font-size:16px;padding:0 4px;min-width:3.6em;text-align:center}
+.tunegrp.on{border-color:var(--edge);background:var(--surface)}
+.tunegrp.hgrp .lab{color:var(--hour)} .tunegrp.mgrp .lab{color:var(--minute)}
+.step{width:44px;height:44px;border-radius:14px;border:1.5px solid var(--hair);background:var(--surface);
+  color:var(--ink);font-family:var(--num);font-weight:700;font-size:24px;line-height:1;cursor:pointer;
+  touch-action:manipulation;display:grid;place-items:center;padding:0}
+.step:active{transform:translateY(1px)}
+
+.acts{display:flex;gap:10px;margin-top:12px}
+.btn{flex:1;min-height:56px;border-radius:18px;border:1.5px solid var(--hair);background:var(--surface);
+  color:var(--ink);font-family:var(--zh);font-size:21px;cursor:pointer;touch-action:manipulation;
+  box-shadow:0 4px 12px var(--shadow)}
+.btn:active{transform:translateY(1px);box-shadow:0 2px 6px var(--shadow)}
+.btn.go{background:var(--mint);color:#2B3A31;font-size:23px;flex:1.6}
+.btn.ghost{background:var(--surface2);color:var(--muted);font-size:18px;flex:.85}
+
+.done{text-align:center;padding:18px 0}
+.done h2{font-size:24px;margin:10px 0 4px}
+.done p{color:var(--muted);font-size:18px;margin:0 0 14px}
+
+/* 給大人的調整列：刻意長得不像給小孩按的 */
+.grown{margin-top:auto;padding-top:16px;border-top:1px dashed var(--hair);color:var(--muted);font-size:14px}
+.grown .row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}
+.grown .row > span{min-width:4.2em}
+.chip{min-height:30px;padding:3px 11px;border-radius:999px;border:1.5px solid var(--hair);
+  background:var(--surface2);color:var(--muted);font-family:var(--zh);font-size:14px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--sun);color:var(--on-color);border-color:var(--edge)}
+.hide{display:none !important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>把鐘撥撥看</h1>
+  <p class="helper">用手指轉長針和短針，撥好了再按「好了」</p>
+
+  <div id="play">
+    <div class="ask">
+      <span class="count" id="count"></span>
+      <span class="lead">把鐘撥到</span>
+      <span class="time" id="target"></span>
+    </div>
+
+    <div class="clockbox">
+      <svg class="clock anim" id="clock" viewBox="-16 -14 232 230" role="img" aria-label="可以用手撥的時鐘">
+        <circle cx="100" cy="100" r="92" fill="#FFFDF5" stroke="#E4DAC8" stroke-width="2.5"/>
+        <circle cx="100" cy="100" r="82" fill="none" stroke="#F0E8D8" stroke-width="1.2"/>
+        <!-- 短針落在哪兩個數字之間：鷹架扇形 -->
+        <g id="arc" class="hide">
+          <path id="arcpath" fill="#FBE6B8" opacity=".62"/>
+        </g>
+        <g id="ticks" stroke="#CFC3AE" stroke-linecap="round"></g>
+        <g id="nums" font-family="Fredoka,'Arial Rounded MT Bold',system-ui,sans-serif"
+           font-weight="700" font-size="17" fill="#5E6A74" text-anchor="middle" dominant-baseline="central"></g>
+        <!-- 分針刻度鷹架：5 10 15 … -->
+        <g id="mins" class="hide" font-family="Fredoka,'Arial Rounded MT Bold',system-ui,sans-serif"
+           font-weight="600" font-size="9.5" fill="#5B8AAC" text-anchor="middle" dominant-baseline="central"></g>
+        <!-- 短針：粗、短 -->
+        <g class="hand" id="hhand">
+          <line id="hhalo" x1="100" y1="112" x2="100" y2="54" stroke="var(--hour)" stroke-width="21"
+                stroke-linecap="round" opacity="0"/>
+          <line x1="100" y1="112" x2="100" y2="54" stroke="var(--hour)" stroke-width="9" stroke-linecap="round"/>
+        </g>
+        <!-- 長針：細、長 -->
+        <g class="hand" id="mhand">
+          <line id="mhalo" x1="100" y1="114" x2="100" y2="26" stroke="var(--minute)" stroke-width="18"
+                stroke-linecap="round" opacity="0"/>
+          <line x1="100" y1="114" x2="100" y2="26" stroke="var(--minute)" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <text id="arctext" class="hide" font-family="'Huninn','Noto Sans TC','PingFang TC',system-ui,sans-serif"
+              font-size="12" fill="#9A7334" text-anchor="middle" dominant-baseline="central"></text>
+        <circle cx="100" cy="100" r="7.5" fill="#FFFDF5" stroke="#5E6A74" stroke-width="2.5"/>
+        <circle cx="100" cy="100" r="2.6" fill="#5E6A74"/>
+      </svg>
+    </div>
+
+    <p class="note" id="note"></p>
+
+    <div class="tune">
+      <div class="tunegrp hgrp" id="hgrp">
+        <button class="step" data-act="h-" aria-label="短針往回一格">−</button>
+        <span class="lab">短針</span>
+        <button class="step" data-act="h+" aria-label="短針往前一格">＋</button>
+      </div>
+      <div class="tunegrp mgrp on" id="mgrp">
+        <button class="step" data-act="m-" aria-label="長針往回一格">−</button>
+        <span class="lab">長針</span>
+        <button class="step" data-act="m+" aria-label="長針往前一格">＋</button>
+      </div>
+    </div>
+
+    <div class="acts">
+      <button class="btn ghost" id="hintbtn" data-act="hint">給我提示</button>
+      <button class="btn go" id="gobtn" data-act="go">好了</button>
+    </div>
+  </div>
+
+  <div id="done" class="done hide">
+    <svg viewBox="0 0 120 110" width="150" height="138" aria-hidden="true">
+      <circle cx="33" cy="34" r="15" fill="#E0D4C2" stroke="#B9A98F" stroke-width="3"/>
+      <circle cx="87" cy="34" r="15" fill="#E0D4C2" stroke="#B9A98F" stroke-width="3"/>
+      <ellipse cx="60" cy="58" rx="41" ry="38" fill="#EFE3CF" stroke="#B9A98F" stroke-width="3"/>
+      <ellipse cx="60" cy="72" rx="20" ry="15" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="2"/>
+      <circle cx="46" cy="50" r="4.2" fill="#4A5862"/>
+      <circle cx="74" cy="50" r="4.2" fill="#4A5862"/>
+      <ellipse cx="60" cy="67" rx="6" ry="4.6" fill="#4A5862"/>
+      <path d="M60 71 v5 M60 76 q-7 6 -12 0 M60 76 q7 6 12 0" stroke="#4A5862" stroke-width="2.4"
+            fill="none" stroke-linecap="round"/>
+    </svg>
+    <h2>這一輪撥完了</h2>
+    <p id="donemsg"></p>
+    <div class="acts"><button class="btn go" data-act="again">再撥一輪</button></div>
+  </div>
+
+  <div class="grown">
+    <div class="row"><span>難度</span>
+      <button class="chip" data-set="step" data-v="60">整點</button>
+      <button class="chip" data-set="step" data-v="30">半點</button>
+      <button class="chip" data-set="step" data-v="5">5 分</button>
+      <button class="chip" data-set="step" data-v="1">1 分</button>
+    </div>
+    <div class="row"><span>鷹架</span>
+      <button class="chip" data-tog="mins">分針刻度</button>
+      <button class="chip" data-tog="arc">短針區塊</button>
+      <button class="chip" data-tog="read">顯示讀數</button>
+    </div>
+    <div id="dbg"></div>
+  </div>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- 單一時間狀態 ---------- */
+/* 全部用整數分鐘 0..719 表示十二小時鐘面。不碰 Date：教學用的時間沒有時區，也沒有日期。 */
+var S = {
+  t: 0,            /* 目前鐘面的時刻（分） */
+  target: 0,       /* 這一題要撥到的時刻（分） */
+  step: 5,         /* 吸附與出題的精度 */
+  n: 0, total: 5,  /* 一輪 5 題，短輪，隨時可以走 */
+  solo: 0,         /* 這一輪沒用提示就撥對的題數 */
+  used: false,     /* 這一題用過提示或撥錯過 */
+  phase: 'ask',    /* ask | ok */
+  sel: 'm',        /* 現在選到哪一根針 */
+  sc: {mins:false, arc:false, read:false},
+  seen: []
+};
+
+var $ = function(id){ return document.getElementById(id); };
+var clock = $('clock'), hhand = $('hhand'), mhand = $('mhand');
+
+/* ---------- 鐘面骨架 ---------- */
+(function build(){
+  var tk = '', nm = '', mi = '', i, a, rad, x1, y1, x2, y2;
+  for (i = 0; i < 60; i++){
+    a = i * 6; rad = (a - 90) * Math.PI / 180;
+    var big = (i % 5 === 0);
+    var r1 = big ? 72 : 76, r2 = 81;
+    x1 = 100 + r1 * Math.cos(rad); y1 = 100 + r1 * Math.sin(rad);
+    x2 = 100 + r2 * Math.cos(rad); y2 = 100 + r2 * Math.sin(rad);
+    tk += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) +
+          '" y2="' + y2.toFixed(1) + '" stroke-width="' + (big ? 3.2 : 1.4) + '"/>';
+  }
+  for (i = 1; i <= 12; i++){
+    rad = (i * 30 - 90) * Math.PI / 180;
+    nm += '<text x="' + (100 + 61 * Math.cos(rad)).toFixed(1) + '" y="' +
+          (100 + 61 * Math.sin(rad)).toFixed(1) + '">' + i + '</text>';
+    /* 分針鷹架：12 寫 0 不寫 60。分針指 12 當下讀作「零分」，
+       「轉一圈是 60 分鐘」是另一件事，要用時間線教，不是在這裡偷渡。 */
+    mi += '<text x="' + (100 + 88 * Math.cos(rad)).toFixed(1) + '" y="' +
+          (100 + 88 * Math.sin(rad)).toFixed(1) + '">' + (i === 12 ? 0 : i * 5) + '</text>';
+  }
+  $('ticks').innerHTML = tk; $('nums').innerHTML = nm; $('mins').innerHTML = mi;
+})();
+
+/* ---------- 兩根針都從 S.t 算出來，不各自保存角度 ---------- */
+function hAngle(t){ return (t / 60) * 30; }          /* 一分鐘只走 0.5 度 */
+function mAngle(t){ return (t % 60) * 6; }
+function hourOf(t){ return Math.floor(t / 60) % 12; }
+function minOf(t){ return t % 60; }
+function dial(h){ return h === 0 ? 12 : h; }         /* 0 點在鐘面上寫 12 */
+
+function paint(){
+  hhand.setAttribute('transform', 'rotate(' + hAngle(S.t).toFixed(2) + ' 100 100)');
+  mhand.setAttribute('transform', 'rotate(' + mAngle(S.t).toFixed(2) + ' 100 100)');
+  $('hhalo').setAttribute('opacity', S.sel === 'h' ? .17 : 0);
+  $('mhalo').setAttribute('opacity', S.sel === 'm' ? .17 : 0);
+  $('hgrp').className = 'tunegrp hgrp' + (S.sel === 'h' ? ' on' : '');
+  $('mgrp').className = 'tunegrp mgrp' + (S.sel === 'm' ? ' on' : '');
+
+  $('mins').className.baseVal = S.sc.mins ? '' : 'hide';
+  var ag = $('arc');
+  ag.className.baseVal = S.sc.arc ? '' : 'hide';
+  $('arctext').className.baseVal = S.sc.arc ? '' : 'hide';
+  if (S.sc.arc){
+    var h = hourOf(S.t), a0 = h * 30 - 90, a1 = a0 + 30, R = 54;
+    var p = 'M100 100 L' + (100 + R * Math.cos(a0 * Math.PI / 180)).toFixed(1) + ' ' +
+            (100 + R * Math.sin(a0 * Math.PI / 180)).toFixed(1) + ' A' + R + ' ' + R +
+            ' 0 0 1 ' + (100 + R * Math.cos(a1 * Math.PI / 180)).toFixed(1) + ' ' +
+            (100 + R * Math.sin(a1 * Math.PI / 180)).toFixed(1) + ' Z';
+    $('arcpath').setAttribute('d', p);
+    /* 短針的話一律講方向「剛走過幾」，不要講「選比較小的數字」——
+       到 12 點多就會壞掉（12 和 1 中間，比較小的是 1）。 */
+    var mid = (a0 + 15) * Math.PI / 180, tx = $('arctext');
+    tx.setAttribute('x', (100 + 107 * Math.cos(mid)).toFixed(1));
+    tx.setAttribute('y', (100 + 107 * Math.sin(mid)).toFixed(1));
+    tx.textContent = dial(h) + (minOf(S.t) === 0 ? ' 點' : ' 點多');
+  }
+  $('dbg').textContent = '鐘面 ' + dial(hourOf(S.t)) + ':' + ('0' + minOf(S.t)).slice(-2) +
+    (S.sc.read ? '' : '（這行是給大人看的，不在小孩畫面上）');
+  $('dbg').className = S.sc.read ? '' : 'hide';
+}
+
+/* ---------- 撥針 ---------- */
+/* 作答中不顯示數位讀值。一直顯示的話，小孩是在對數字，不是在讀鐘。 */
+var drag = null;
+
+function pt(ev){
+  var p = clock.createSVGPoint();
+  p.x = ev.clientX; p.y = ev.clientY;
+  /* 每次重算 CTM：裝置轉向、捲動、縮放之後舊座標就不能用了 */
+  return p.matrixTransform(clock.getScreenCTM().inverse());
+}
+function angOf(p){
+  var a = Math.atan2(p.x - 100, 100 - p.y) * 180 / Math.PI;
+  return (a + 360) % 360;
+}
+function diff(a, b){ var d = ((a - b) % 360 + 540) % 360 - 180; return Math.abs(d); }
+function wrap(d){ return ((d % 360) + 540) % 360 - 180; }   /* 59→00 跨圈要走短路 */
+
+clock.addEventListener('pointerdown', function(ev){
+  if (S.phase !== 'ask') return;
+  var p = pt(ev), r = Math.hypot(p.x - 100, p.y - 100);
+  if (r < 15 || r > 96) return;                 /* 中心的小圓和鐘面外不抓 */
+  var a = angOf(p);
+  var dm = diff(a, mAngle(S.t)), dh = diff(a, hAngle(S.t));
+  /* 超出短針長度的地方只可能是長針；其餘比角度，兩針重疊時優先給長針 */
+  var pick = (r > 56 || dm <= dh + 6) ? 'm' : 'h';
+  S.sel = pick;
+  clock.classList.remove('anim');
+  try { clock.setPointerCapture(ev.pointerId); } catch (e) { /* 合成事件沒有真的 pointerId */ }
+  drag = {id: ev.pointerId, last: a, acc: S.t, base: S.t};
+  paint();
+  ev.preventDefault();
+});
+
+clock.addEventListener('pointermove', function(ev){
+  if (!drag || ev.pointerId !== drag.id) return;
+  var a = angOf(pt(ev)), d = wrap(a - drag.last);
+  drag.last = a;
+  if (S.sel === 'm'){
+    drag.acc += d / 6;                           /* 轉過 12 點，時針自己跟著進位 */
+    S.t = ((Math.round(drag.acc / S.step) * S.step) % 720 + 720) % 720;
+  } else {
+    /* 短針一分鐘只走 0.5 度，不可能用它撥分鐘。它只決定「幾點」，分不動。 */
+    drag.acc += d * 2;
+    var m = minOf(drag.base);
+    var h = Math.round((drag.acc - m) / 60);
+    S.t = ((h % 12) + 12) % 12 * 60 + m;
+  }
+  paint();
+  ev.preventDefault();
+});
+
+function endDrag(ev){
+  if (!drag || (ev && ev.pointerId !== drag.id)) return;
+  drag = null;
+  clock.classList.add('anim');
+  /* 鬆手只是停止操作，不送出。小孩還在調整的時候不可以先判他。 */
+}
+clock.addEventListener('pointerup', endDrag);
+clock.addEventListener('pointercancel', endDrag);
+clock.addEventListener('lostpointercapture', endDrag);
+
+/* ---------- 微調按鈕：手指遮住指針、兩針重疊時的後路 ---------- */
+function nudge(which, dir){
+  if (S.phase !== 'ask') return;
+  S.sel = which;
+  if (which === 'm'){
+    S.t = ((S.t + dir * S.step) % 720 + 720) % 720;
+  } else {
+    S.t = (((hourOf(S.t) + dir) % 12 + 12) % 12) * 60 + minOf(S.t);
+  }
+  paint();
+}
+
+/* ---------- 出題 ---------- */
+function makeQ(){
+  var t, guard = 0;
+  do {
+    t = Math.floor(Math.random() * (720 / S.step)) * S.step;
+    guard++;
+  } while (guard < 40 && (t === S.target || S.seen.indexOf(t) >= 0));
+  S.seen.push(t); if (S.seen.length > 6) S.seen.shift();
+  S.target = t;
+  /* 起始鐘面不要離答案太近，不然轉兩格就到了 */
+  var off;
+  do { off = Math.floor(Math.random() * (720 / S.step)) * S.step; }
+  while (Math.min(Math.abs(off - t), 720 - Math.abs(off - t)) < 90);
+  S.t = off;
+  S.used = false; S.phase = 'ask'; S.sel = 'm';
+  $('target').innerHTML = dial(hourOf(t)) + '<span class="u">點</span>' +
+    (minOf(t) === 0 ? '' : minOf(t) + '<span class="u">分</span>');
+  $('count').textContent = (S.n + 1) + ' / ' + S.total;
+  $('gobtn').textContent = '好了';
+  $('hintbtn').classList.remove('hide');
+  say('長針管「分」，短針管「點」。撥好了再按「好了」。', false);
+  paint();
+}
+
+function say(txt, good){
+  var n = $('note');
+  n.textContent = txt;
+  n.className = 'note' + (good ? ' good' : '');
+}
+
+/* ---------- 提示：講下一步怎麼做，不直接給答案 ---------- */
+function hint(){
+  var th = hourOf(S.target), tm = minOf(S.target);
+  var a = dial(th), b = dial((th + 1) % 12);
+  if (minOf(S.t) !== tm){
+    if (tm === 0) return '慢慢來，先看長針。整點的時候，長針要正正指著 12。';
+    if (tm % 5 === 0) return '慢慢來，先看長針。' + tm + ' 分的時候，長針要指著 ' + (tm / 5) + '。';
+    return '慢慢來，先看長針。它要停在 ' + tm + ' 分那一格。';
+  }
+  if (hourOf(S.t) !== th){
+    if (tm === 0) return '慢慢來，再看短針。整點的時候，短針要正正指著 ' + a + '。';
+    /* 不講「選比較小的數字」：到 12 點多就會壞掉（12 和 1 中間，比較小的是 1）。
+       一律講方向：剛走過哪一個。 */
+    return '慢慢來，再看短針。它要剛走過 ' + a + '、還沒到 ' + b + '，所以是 ' + a + ' 點多。';
+  }
+  return '慢慢來，再看一次長針和短針。';
+}
+
+function praise(){
+  var h = hourOf(S.target), m = minOf(S.target), a = dial(h), b = dial((h + 1) % 12);
+  if (m === 0) return '對了！短針正正指著 ' + a + '，長針指著 12。';
+  if (m % 5 === 0) return '對了！短針在 ' + a + ' 和 ' + b + ' 中間，長針指著 ' + (m / 5) + '。';
+  return '對了！短針在 ' + a + ' 和 ' + b + ' 中間，長針停在 ' + m + ' 分。';
+}
+
+/* ---------- 送出 ---------- */
+function submit(){
+  if (S.phase === 'ok'){                 /* 這時按鈕是「下一題」 */
+    S.n++;
+    if (S.n >= S.total) return finish();
+    return makeQ();
+  }
+  if (S.t === S.target){
+    S.phase = 'ok';
+    if (!S.used) S.solo++;
+    say(praise(), true);
+    $('gobtn').textContent = S.n + 1 >= S.total ? '看結果' : '下一題';
+    $('hintbtn').classList.add('hide');
+    paint();
+    return;
+  }
+  /* 撥得不對：給一句可以照著做的提示，然後讓他自己再撥一次。不直接示範答案。 */
+  S.used = true;
+  say(hint(), false);
+  $('gobtn').textContent = '撥好了';
+}
+
+function finish(){
+  $('play').classList.add('hide');
+  $('done').classList.remove('hide');
+  /* 誇做了什麼，不誇人；不預言下一次 */
+  $('donemsg').textContent = S.solo >= S.total
+    ? '五題都是自己撥出來的。'
+    : (S.solo > 0 ? '有 ' + S.solo + ' 題是自己撥出來的，其他題看了提示也撥到了。'
+                  : '每一題都撥到了。');
+}
+
+/* ---------- 事件分派 ---------- */
+document.addEventListener('click', function(ev){
+  var el = ev.target.closest('[data-act],[data-set],[data-tog]');
+  if (!el) return;
+  var act = el.dataset.act;
+  if (act === 'm+') return nudge('m', 1);
+  if (act === 'm-') return nudge('m', -1);
+  if (act === 'h+') return nudge('h', 1);
+  if (act === 'h-') return nudge('h', -1);
+  if (act === 'go') return submit();
+  if (act === 'hint'){ S.used = true; return say(hint(), false); }
+  if (act === 'again'){
+    S.n = 0; S.solo = 0;
+    $('done').classList.add('hide'); $('play').classList.remove('hide');
+    return makeQ();
+  }
+  if (el.dataset.set === 'step'){
+    S.step = +el.dataset.v; S.seen = []; S.n = 0; S.solo = 0;
+    chips(); makeQ(); return;
+  }
+  if (el.dataset.tog){
+    S.sc[el.dataset.tog] = !S.sc[el.dataset.tog];
+    chips(); paint(); return;
+  }
+});
+
+function chips(){
+  var i, c = document.querySelectorAll('.chip');
+  for (i = 0; i < c.length; i++){
+    var el = c[i];
+    if (el.dataset.set === 'step') el.setAttribute('aria-pressed', +el.dataset.v === S.step);
+    if (el.dataset.tog) el.setAttribute('aria-pressed', !!S.sc[el.dataset.tog]);
+  }
+}
+
+chips();
+makeQ();
+})();
+</script>
+</body>
+</html>
