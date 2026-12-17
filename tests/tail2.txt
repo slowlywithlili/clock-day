@@ -23,7 +23,7 @@
   /* 章冊在「紀念章台」裡面，要先走進去才看得到 */
   function bookCount(){
     $('[data-go="book"]').click();
-    var n = $('#booklist').querySelectorAll('li:not(.off)').length;
+    var n = $('#booklist').querySelectorAll('li:not(.off):not(.pend)').length;
     $('#homebtn').click();
     return n;
   }
@@ -57,7 +57,7 @@
 
     if (phase === 0){
       /* --- 重新開一次，上一段玩完留下來的東西還在嗎 --- */
-      ok('重新開一次，四枚章都還在', bookCount() === 4, bookCount());
+      ok('重新開一次，七枚章都還在', bookCount() === 7, bookCount());
       ok('重新開一次，章上的時刻也還在',
          bookText().indexOf('早上 6 點 40 分') >= 0, bookText());
       ok('重新開一次，大鐘停在上次的位置', dial() === 540, dial());
@@ -80,7 +80,7 @@
         ok('多出來的欄位不會被抄回存檔', (raw() || '').indexOf('junk') < 0, raw());
         /* 版本號不對。注意要等上面那次寫入落地之後才注入——
            還有 debounce 掛著的話，重整時的 pagehide 會把它沖掉。 */
-        try { localStorage.setItem(KEY, '{"v":9,"stamps":["jingtong"],"clock":400}'); } catch (e) {}
+        try { localStorage.setItem(KEY, '{"v":9,"stamps":["jingtong"],"pending":[],"clock":400}'); } catch (e) {}
         go(1);
       }, 600);
     }
@@ -90,7 +90,7 @@
       /* 版本對，但章是原型上的名字。用 STAMP[id] 查的話這三個都會過。 */
       try {
         localStorage.setItem(KEY,
-          '{"v":1,"stamps":["constructor","__proto__","toString"],"clock":400}');
+          '{"v":2,"stamps":["constructor","__proto__","toString"],"pending":[],"clock":400}');
       } catch (e) {}
       return go(2);
     }
@@ -99,7 +99,7 @@
       ok('原型上的名字不算章', bookCount() === 0, bookCount());
       ok('原型上的名字不會開出風景', !$('#place').classList.contains('on'));
       /* 版本對、章也對，但鐘的位置超出範圍 */
-      try { localStorage.setItem(KEY, '{"v":1,"stamps":["jingtong"],"clock":99999}'); } catch (e) {}
+      try { localStorage.setItem(KEY, '{"v":2,"stamps":["jingtong"],"pending":[],"clock":99999}'); } catch (e) {}
       return go(3);
     }
 
@@ -116,7 +116,7 @@
     ok('壞掉的 JSON 不會讓畫面爆掉', !!$('#v-home') && !$('#v-home').classList.contains('hide'));
     ok('壞掉的 JSON 會當成全新的', bookCount() === 0, bookCount());
     /* 擋下來的存檔要順手換掉，不然那串壞東西會一直留著 */
-    ok('擋下來的存檔會被換成乾淨的 v1', /"v":1/.test(raw() || ''), raw());
+    ok('擋下來的存檔會被換成乾淨的 v2', /"v":2/.test(raw() || ''), raw());
     ok('換掉之後章是空的', /"stamps":\[\]/.test(raw() || ''), raw());
     report();
   }

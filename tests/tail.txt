@@ -77,9 +77,22 @@
                        closeBook(); return t; }
   function bookCount(){
     openBook();
-    var n = $('#booklist').querySelectorAll('li:not(.off)').length;
+    var n = $('#booklist').querySelectorAll('li:not(.off):not(.pend)').length;
     closeBook();
     return n;
+  }
+  /* 把所有等著蓋的章一口氣蓋完。動畫跑 430ms，要等它落地。 */
+  function stampAll(done){
+    openBook();
+    var b = $('#booklist').querySelector('[data-stamp]');
+    if (!b){ closeBook(); return done(); }
+    b.click();
+    setTimeout(function(){
+      var still = $('#booklist').querySelector('[data-stamp]');
+      $('#homebtn').click();
+      if (still) return stampAll(done);
+      stampAll(done);
+    }, 600);
   }
 
   function opa(el){ return +(el.style.opacity || (el.classList.contains('on') ? 1 : 0)); }
@@ -92,8 +105,12 @@
            !!sv && sv.children.length > 2;
   }
   var CREAM = '#FDFAF0';
+  /* 白天的天色 --sky1 本來就是 #FDFAF0（8:30 那一格），只看它的話
+     保安 09:30 開著風景也會被判成「回到奶油底」。兩條都要是奶油色才算。 */
   function skyIsCream(){
-    return $('#sky').style.getPropertyValue('--sky1').toUpperCase() === CREAM;
+    var sk = $('#sky').style;
+    return sk.getPropertyValue('--sky1').toUpperCase() === CREAM &&
+           sk.getPropertyValue('--sky2').toUpperCase() === CREAM;
   }
 
   function main(){
@@ -139,8 +156,10 @@
     ok('一張章都沒有的時候要講大鐘是幹嘛的',
        !$('#platnote').classList.contains('hide'));
     ok('一張章都沒有', bookCount() === 0, bookCount());
-    ok('還沒蓋到的格子會說去哪裡拿',
+    ok('還沒拿到的格子會說去哪裡拿',
        bookText().indexOf('走完兔子那一趟') >= 0, bookText());
+    ok('基本功的章也在冊子上',
+       bookText().indexOf('在售票口玩完一輪') >= 0, bookText());
     ok('紀念章台進得去又回得來', !$('#v-home').classList.contains('hide'));
     chip('[data-tog="read"]');                     /* 關回去，下面照原本的流程 */
 
@@ -637,11 +656,13 @@
          ($('#donemsg').textContent || '').indexOf('自己讀出來') < 0, $('#donemsg').textContent);
       var skyEnd = $('#sky').style.getPropertyValue('--sky1');
       ok(lab + '最後一站的天色跟第一站不一樣（白天→夜晚）', skyEnd !== sky0, sky0 + ' → ' + skyEnd);
-      /* 四趟都要發章，小熊這趟發的是追分 */
+      /* 四趟都要發章，小熊這趟發的是追分。
+         第一次是「拿到一張，去蓋下來」，蓋好之後才會講時刻。 */
       var dtx = $('#gotstamp').textContent || '';
       ok(lab + '走完拿到追分的章', !$('#gotstamp').classList.contains('hide') &&
          dtx.indexOf('追分車站') >= 0, dtx);
-      ok(lab + '結果畫面有講追分章上的時刻', dtx.indexOf('8 點') >= 0, dtx);
+      ok(lab + '結果畫面有交代章要去哪裡蓋',
+         dtx.indexOf('紀念章台') >= 0 || dtx.indexOf('8 點') >= 0, dtx);
       $('#homebtn').click();
       /* 回首頁的天色由大鐘決定：撥在某張章上就是那一站的天色，不然回奶油底。
          「有窗就放行」等於沒測——命中章的時候，就算天色還是旅程留下來的也會過。
@@ -760,7 +781,8 @@
            tx.indexOf(want) >= 0, tx);
         /* 不管是第一次蓋到還是本來就有，都要講章上的時刻——
            那是回大廳撥大鐘的鑰匙，不講的話小孩不知道要撥去哪裡。 */
-        ok(lab + '結果畫面有講章上的時刻', tx.indexOf(WANT[key][1]) >= 0, tx);
+        ok(lab + '結果畫面有交代這張章怎麼辦',
+           tx.indexOf('紀念章台') >= 0 || tx.indexOf(WANT[key][1]) >= 0, tx);
       }
       $('#homebtn').click();
       /* 回首頁的天色由大廳的大鐘決定：鐘停在某張章的時刻就是那一站的天色，
@@ -877,8 +899,85 @@
   /* ---------- 大廳的大鐘：章都蓋到之後 ---------- */
   /* 走到這裡，菁桐（06:40）和集集（15:15）都蓋到了。
      鐘面是 12 小時制，所以 15:15 要撥到 3:15 的位置。 */
-  function homeTests(){
+  function viewNow(){
+    for (var i = 0; i < 7; i++){
+      var ids = ['home','book','set','read','gap','pair','done'];
+      if (!$('#v-' + ids[i]).classList.contains('hide')) return ids[i];
+    }
+    return '?';
+  }
+
+  /* 看鐘選時間：一輪五題，每題選對的那一顆。走到結果畫面才會發章。
+     「下一題」有 450 毫秒的防連點，同步連點是點不動的——
+     一口氣跑完的迴圈會卡在第一題，而且看起來像是遊戲壞了。 */
+  function runRead(after, n){
+    n = n || 0;
+    if (!$('#v-done').classList.contains('hide') || n > 12){
+      ok('時刻表玩得完一輪', !$('#v-done').classList.contains('hide'), '卡在 ' + viewNow());
+      ok('時刻表玩完會拿到多良的章',
+         ($('#gotstamp').textContent || '').indexOf('多良車站') >= 0, $('#gotstamp').textContent);
+      return after();
+    }
+    if (n === 0){ $('#homebtn').click(); chip('[data-v="5"]'); $('[data-go="read"]').click(); }
+    var ans = readState(), ps = document.querySelectorAll('.pick'), j, hit = -1;
+    for (j = 0; j < ps.length; j++){
+      var mm = /(\d+)點(?:(\d+)分)?/.exec(ps[j].textContent);
+      if (mm && (+mm[1] % 12) * 60 + (+(mm[2] || 0)) === ans) hit = j;
+    }
+    if (hit < 0){
+      ok('時刻表每題都有正確選項', false, ans + '／' +
+         [].map.call(ps, function(x){ return x.textContent; }).join('|'));
+      return after();
+    }
+    document.querySelectorAll('.pick')[hit].click();
+    setTimeout(function(){
+      if (!$('#nextbtn').classList.contains('hide')) $('#nextbtn').click();
+      setTimeout(function(){ runRead(after, n + 1); }, 60);
+    }, 520);
+  }
+
+  /* 時鐘配對：明牌模式三對一次配完。結算是延遲 700ms 跑的，要等。 */
+  function runPair(after){
     $('#homebtn').click();
+    $('[data-go="pair"]').click();
+    var cs = document.querySelectorAll('.card'), map = {}, i, pairs = [];
+    for (i = 0; i < cs.length; i++){
+      var lab = (cs[i].getAttribute('aria-label') || '').replace('時鐘 ', '');
+      if (map[lab] === undefined) map[lab] = i; else pairs.push([map[lab], i]);
+    }
+    for (i = 0; i < pairs.length; i++){ card(pairs[i][0]).click(); card(pairs[i][1]).click(); }
+    setTimeout(function(){
+      ok('置物櫃玩得完一輪', !$('#v-done').classList.contains('hide'),
+         '卡在 ' + viewNow());
+      ok('置物櫃玩完會拿到冬山的章',
+         ($('#gotstamp').textContent || '').indexOf('冬山車站') >= 0, $('#gotstamp').textContent);
+      after();
+    }, 900);
+  }
+
+  function homeTests(){ runRead(function(){ runPair(function(){ homeTests1(); }); }); }
+
+  function homeTests1(){
+    $('#homebtn').click();
+    /* 章拿到了，但還沒蓋。沒蓋下去之前大鐘不可以認得那個時刻——
+       不然「蓋章」就只是一行通知，手上什麼事都沒發生。 */
+    chip('[data-v="1"]');
+    ok('還沒蓋的時候，大鐘撥到 6:40 沒反應', setTo(400) && !winOn(), sign());
+    openBook();
+    var pend = $('#booklist').querySelectorAll('.pend').length;
+    ok('章台列出等著蓋的章', pend > 0, pend);
+    ok('等著蓋的那一列整列都是按鈕',
+       !!$('#booklist .pend [data-stamp]'), '沒有按鈕');
+    ok('章台說明有講還沒蓋',
+       ($('#bookintro').textContent || '').indexOf('還沒蓋') >= 0, $('#bookintro').textContent);
+    closeBook();
+    ok('首頁入口也會說有幾張等著蓋',
+       ($('#bookn').textContent || '').indexOf('等著蓋') >= 0, $('#bookn').textContent);
+    return stampAll(function(){ homeTests2(); });
+  }
+
+  function homeTests2(){
+    ok('蓋完之後沒有人還在等', !$('#booklist .pend'), '還有沒蓋的');
     /* 先用**整點**難度測。大廳的大鐘如果跟著題目的難度走，長針只停得到 :00，
        6:40 永遠撥不到——章拿到了、結果畫面也叫他回月台，他照做卻什麼都沒有。
        這一條是整個獎勵會不會打不開的關鍵，要在最難的設定下驗。 */
@@ -892,17 +991,20 @@
     /* 先讀首頁入口，再走進章台。順序反過來的話，章台重畫會把
        「首頁入口沒即時更新」這個 bug 蓋掉。 */
     ok('首頁的入口就會報蓋到幾個',
-       ($('#bookn').textContent || '').indexOf('4 / 4') >= 0, $('#bookn').textContent);
-    ok('四趟走完，四枚章都蓋到了', bookCount() === 4, bookCount());
+       ($('#bookn').textContent || '').indexOf('7 / 7') >= 0, $('#bookn').textContent);
+    ok('七枚章都蓋到了', bookCount() === 7, bookCount());
     var bt = bookText();
-    ok('章上印著時刻（那就是鑰匙）',
-       bt.indexOf('早上 6 點 40 分') >= 0 && bt.indexOf('早上 8 點') >= 0 &&
-       bt.indexOf('下午 3 點 15 分') >= 0 && bt.indexOf('晚上 7 點 10 分') >= 0, bt);
+    /* 四趟旅程 + 三個基本功，各一枚 */
+    var WHEN = ['早上 6 點 40 分', '早上 8 點', '早上 9 點 30 分', '早上 11 點 5 分',
+                '下午 3 點 15 分', '下午 4 點 50 分', '晚上 7 點 10 分'];
+    var lack = '';
+    for (var wi = 0; wi < WHEN.length; wi++) if (bt.indexOf(WHEN[wi]) < 0) lack += WHEN[wi] + ' ';
+    ok('七枚章上都印著時刻（那就是鑰匙）', !lack, lack + '｜' + bt);
     /* 鐘面上兩枚章靠太近的話，兩個 ±5 分的範圍會疊在一起，
        撥到中間會在兩個站之間跳。設計上要求至少差 12 分。 */
     var dials = [], mm, re = /(早上|中午|下午|晚上|半夜|清晨)\s*(\d+)\s*點(?:\s*(\d+)\s*分)?/g;
     while ((mm = re.exec(bt))) dials.push((+mm[2] % 12) * 60 + (+(mm[3] || 0)));
-    ok('章冊讀得出四個鐘面位置', dials.length === 4, dials.join(','));
+    ok('章冊讀得出七個鐘面位置', dials.length === 7, dials.join(','));
     var tooNear = '';
     for (var a1 = 0; a1 < dials.length; a1++)
       for (var b1 = a1 + 1; b1 < dials.length; b1++){
@@ -933,8 +1035,9 @@
     ok('撥到 6:30', setTo(390), readState());
     ok('差 10 分，完全沒反應', !winOn(), opa($('#place')));
 
-    /* 四枚章都要撥得開，不是只驗其中兩枚 */
-    var OPEN = [[480, '追分車站'], [195, '集集車站'], [430, '十分車站'], [400, '菁桐車站']];
+    /* 七枚章都要撥得開，不是只驗其中幾枚 */
+    var OPEN = [[480, '追分車站'], [195, '集集車站'], [430, '十分車站'], [400, '菁桐車站'],
+                [570, '保安車站'], [665, '冬山車站'], [290, '多良車站']];
     for (var oi = 0; oi < OPEN.length; oi++){
       ok('撥到 ' + OPEN[oi][0], setTo(OPEN[oi][0]), readState());
       ok(OPEN[oi][1] + '撥得開', winOn() && sign() === OPEN[oi][1], sign());

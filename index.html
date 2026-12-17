@@ -46,6 +46,7 @@
 #orb.nofx{transition:none}
 @media (prefers-reduced-motion:reduce){
   #sky,#orb{transition:none}
+  .booklist li.pend.go .hand,.booklist .mark.ink{animation:none}
 }
 html,body{height:100%}
 body{
@@ -118,6 +119,28 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
    首頁已經有大鐘、站名牌和風景窗，再攤開四格章就太長了，
    而且「要走過去蓋章」本來就比較像真的車站。 */
 .bookintro{font-size:16px;color:var(--muted);margin:0 0 12px 6px;line-height:1.5}
+/* 還沒蓋的那一列整列就是按鈕。印章擺在上面，按下去會往下壓到紙上。 */
+.booklist li.pend{padding:0;border-style:solid;border-color:var(--sun);
+  background:var(--surface);box-shadow:0 0 0 3px #FBE6B8}
+.stampbtn{display:flex;align-items:center;gap:11px;width:100%;min-height:54px;
+  padding:12px 14px;border:0;border-radius:20px;background:none;text-align:left;
+  font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.stampbtn .hand{flex:none;width:54px;height:54px;display:block}
+.stampbtn .tm{color:var(--emph)}
+.booklist li.pend.go .hand{animation:press .44s cubic-bezier(.3,0,.4,1)}
+@keyframes press{
+  0%{transform:translateY(-7px)}
+  34%{transform:translateY(7px)}
+  52%{transform:translateY(7px)}
+  100%{transform:translateY(-7px)}
+}
+/* 碰到紙的那一刻章才印上去 */
+.booklist .mark.ink{animation:ink .4s ease both}
+@keyframes ink{
+  0%{opacity:0;transform:scale(1.22)}
+  55%{opacity:1;transform:scale(.96)}
+  100%{opacity:1;transform:scale(1)}
+}
 /* 一欄。兩欄的話「早上 6 點 40 分」會折成兩行，
    章上的時刻是這整個機關的鑰匙，不能讓它看起來像是斷掉的。 */
 .booklist{list-style:none;padding:0;margin:0;display:grid;gap:11px}
@@ -574,14 +597,25 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
    鐘面上的位置要彼此隔開（目前最近的一對差 30 分），
    不然兩個 ±5 分的範圍會疊在一起，撥到中間會跳來跳去。 */
 var STAMP = {
-  jingtong: {n:'菁桐車站', abs: 400, why:'早班車',   from:'兔子'},    /* 06:40 */
-  zhuifen:  {n:'追分車站', abs: 480, why:'成功',     from:'小熊'},    /* 08:00 */
-  jiji:     {n:'集集車站', abs: 915, why:'午後的光', from:'小狐狸'},  /* 15:15 */
-  shifen:   {n:'十分車站', abs:1150, why:'天燈',     from:'貓頭鷹'}   /* 19:10 */
+  jingtong: {n:'菁桐車站', abs: 400, from:'走完兔子那一趟'},      /* 06:40 */
+  zhuifen:  {n:'追分車站', abs: 480, from:'走完小熊那一趟'},      /* 08:00 */
+  baoan:    {n:'保安車站', abs: 570, from:'在售票口玩完一輪'},    /* 09:30 */
+  dongshan: {n:'冬山車站', abs: 665, from:'在置物櫃玩完一輪'},    /* 11:05 */
+  jiji:     {n:'集集車站', abs: 915, from:'走完小狐狸那一趟'},    /* 15:15 */
+  duoliang: {n:'多良車站', abs:1010, from:'在時刻表玩完一輪'},    /* 16:50 */
+  shifen:   {n:'十分車站', abs:1150, from:'走完貓頭鷹那一趟'}     /* 19:10 */
 };
 /* 照一天的順序排，章冊讀起來就是從早到晚 */
-var STAMPS = ['jingtong', 'zhuifen', 'jiji', 'shifen'];
+var STAMPS = ['jingtong', 'zhuifen', 'baoan', 'dongshan', 'jiji', 'duoliang', 'shifen'];
+/* 三個基本功也各配一站。玩再多次卻什麼都拿不到的話，
+   收集只帶得動四趟旅程，基本功反而沒人去練。 */
+var DRILLSTAMP = {set:'baoan', read:'duoliang', pair:'dongshan'};
 function stampT(id){ return ((STAMP[id].abs % 720) + 720) % 720; }
+function stampOf(){
+  /* 這一局是哪一枚章：旅程看 JOURNEY，基本功看 DRILLSTAMP。 */
+  if (S.story) return JOURNEY[S.story.key] && JOURNEY[S.story.key].stamp;
+  return DRILLSTAMP[S.mode];
+}
 function stampWhen(id){ return dayPart(STAMP[id].abs) + ' ' + words(stampT(id)); }
 
 /* ---------- 存檔 ---------- */
@@ -591,21 +625,30 @@ function stampWhen(id){ return dayPart(STAMP[id].abs) + ' ' + words(stampT(id));
 var SKEY = 'clockday.v1';
 var SAVE, saveT = 0;
 
-function blankSave(){ return {v: 1, stamps: [], clock: 610}; }   /* 10:10，鐘的招牌姿勢 */
+/* v2 多了 pending：拿到了、但還沒走到紀念章台按下去的章。
+   章要自己蓋下去才算數——沒有這一下，「蓋章」就只是一行通知。 */
+function blankSave(){ return {v: 2, stamps: [], pending: [], clock: 610}; }  /* 10:10，鐘的招牌姿勢 */
+
+function okList(a){
+  if (Object.prototype.toString.call(a) !== '[object Array]') return false;
+  if (a.length > STAMPS.length) return false;
+  for (var i = 0; i < a.length; i++){
+    /* 用 STAMPS.indexOf 查，不要用 STAMP[id]——物件原型上本來就有
+       constructor、toString、__proto__ 這些名字，寫進存檔都會查得到，
+       白名單等於沒擋。 */
+    if (typeof a[i] !== 'string' || STAMPS.indexOf(a[i]) < 0) return false;
+    if (a.indexOf(a[i]) !== i) return false;                       /* 重複的也不收 */
+  }
+  return true;
+}
 
 /* 存檔是不可信的輸入：可能被手改、被舊版寫壞、被別的分頁寫爛。
    一律白名單過一遍，過不了的欄位就換成預設值，整份過不了就當成全新的。 */
 function okSave(x){
-  if (!x || typeof x !== 'object' || x.v !== 1) return false;
-  if (Object.prototype.toString.call(x.stamps) !== '[object Array]') return false;
-  if (x.stamps.length > STAMPS.length) return false;
-  for (var i = 0; i < x.stamps.length; i++){
-    /* 用 STAMPS.indexOf 查，不要用 STAMP[id]——物件原型上本來就有
-       constructor、toString、__proto__ 這些名字，寫進存檔都會查得到，
-       白名單等於沒擋。 */
-    if (typeof x.stamps[i] !== 'string' || STAMPS.indexOf(x.stamps[i]) < 0) return false;
-    if (x.stamps.indexOf(x.stamps[i]) !== i) return false;         /* 重複的也不收 */
-  }
+  if (!x || typeof x !== 'object') return false;
+  if (x.v !== 1 && x.v !== 2) return false;             /* v1 是舊版，下面會升上來 */
+  if (!okList(x.stamps)) return false;
+  if (x.v === 2 && !okList(x.pending)) return false;
   if (typeof x.clock !== 'number' || x.clock !== (x.clock | 0)) return false;
   if (x.clock < 0 || x.clock > 719) return false;
   return true;
@@ -620,8 +663,13 @@ function loadSave(){
   try { x = JSON.parse(raw); } catch (e) { return heal(); }
   if (!okSave(x)) return heal();
   /* 只抄認得的欄位。整份收下的話，多出來的頂層欄位會一路被存回去，
-     以後加欄位就得先處理別人留下來的垃圾。 */
-  return {v: 1, stamps: x.stamps.slice(), clock: x.clock};
+     以後加欄位就得先處理別人留下來的垃圾。
+     v1 升 v2：之前蓋到的章全部留著，待蓋清單從空的開始——
+     升級不可以讓小孩的章消失。 */
+  var pend = (x.v === 2) ? x.pending.slice() : [];
+  var got = x.stamps.slice(), out = [], i;
+  for (i = 0; i < pend.length; i++) if (got.indexOf(pend[i]) < 0) out.push(pend[i]);
+  return {v: 2, stamps: got, pending: out, clock: x.clock};
 }
 function saveNow(){
   try { localStorage.setItem(SKEY, JSON.stringify(SAVE)); } catch (e) {}
@@ -637,9 +685,20 @@ function saveSoon(){
 window.addEventListener('pagehide', function(){ if (saveT) saveNow(); });
 
 function hasStamp(id){ return SAVE.stamps.indexOf(id) >= 0; }
-function giveStamp(id){
-  if (!STAMP[id] || hasStamp(id)) return false;
-  SAVE.stamps.push(id); saveNow();
+function isPending(id){ return SAVE.pending.indexOf(id) >= 0; }
+
+/* 拿到一張章：先放進待蓋。要走到紀念章台按下去才算蓋到。 */
+function earnStamp(id){
+  if (STAMPS.indexOf(id) < 0 || hasStamp(id) || isPending(id)) return false;
+  SAVE.pending.push(id); saveNow();
+  return true;
+}
+/* 真的蓋下去。這一下才會讓大鐘認得這個時刻。 */
+function pressStamp(id){
+  if (!isPending(id)) return false;
+  SAVE.pending.splice(SAVE.pending.indexOf(id), 1);
+  SAVE.stamps.push(id);
+  saveNow();
   return true;
 }
 
@@ -1543,28 +1602,56 @@ function homeTick(){
   $('orb').style.opacity = 0;    /* 人在站房裡面，天上不該有一顆太陽飄著 */
 }
 
+/* 按下去：印章往下壓，碰到紙的那一刻章才出現。
+   動畫跑完才真的寫進存檔——中途離開畫面就不算蓋，下次回來還在等。 */
+function doStamp(btn){
+  var id = btn.getAttribute('data-stamp');
+  if (!isPending(id) || btn.disabled) return;
+  btn.disabled = true;
+  var li = btn.parentNode, g = S.gen;
+  li.classList.add('go');
+  var wait = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 430;
+  setTimeout(function(){
+    if (S.gen !== g || S.view !== 'book') return;
+    pressStamp(id);
+    paintBook(id);
+  }, wait);
+}
+
 function stampCount(){
   var n = 0, i;
   for (i = 0; i < STAMPS.length; i++) if (hasStamp(STAMPS[i])) n++;
   return n;
 }
 
-function paintBook(){
-  var h = '', i, got = stampCount();
+function paintBook(inkId){
+  var h = '', i, got = stampCount(), pend = SAVE.pending.length;
   for (i = 0; i < STAMPS.length; i++){
-    var id = STAMPS[i], on = hasStamp(id);
-    h += '<li class="' + (on ? '' : 'off') + '">' + markSVG(id, on) +
-         '<span><span class="nm">' + (on ? STAMP[id].n : '還沒蓋到') + '</span>' +
-         '<span class="tm">' + (on ? stampWhen(id) : '走完' + STAMP[id].from + '那一趟') +
-         '</span></span></li>';
+    var id = STAMPS[i];
+    if (hasStamp(id)){
+      h += '<li>' + markSVG(id, true, id === inkId) +
+           '<span><span class="nm">' + STAMP[id].n + '</span>' +
+           '<span class="tm">' + stampWhen(id) + '</span></span></li>';
+    } else if (isPending(id)){
+      /* 拿到了但還沒蓋。整列就是那顆印章，按下去才算數。 */
+      h += '<li class="pend"><button class="stampbtn" data-stamp="' + id + '">' +
+           handSVG() + '<span><span class="nm">' + STAMP[id].n + '</span>' +
+           '<span class="tm">按一下，把章蓋下去</span></span></button></li>';
+    } else {
+      h += '<li class="off">' + markSVG(id, false) +
+           '<span><span class="nm">還沒拿到</span>' +
+           '<span class="tm">' + STAMP[id].from + '</span></span></li>';
+    }
   }
   $('booklist').innerHTML = h;
-  $('bookintro').textContent = got
-    ? '章上印著一個時刻。回大廳把大鐘撥到那個時刻，就看得到那一站。'
-    : '走完一趟，就會在這裡蓋到那一站的章。';
-  $('bookn').textContent = got
-    ? '蓋到 ' + got + ' / ' + STAMPS.length + '，撥大鐘就看得到那一站'
-    : '走完一趟就來蓋一個';
+  $('bookintro').textContent = pend
+    ? '有 ' + pend + ' 張章還沒蓋。按下去，大鐘才認得那個時刻。'
+    : (got ? '章上印著一個時刻。回大廳把大鐘撥到那個時刻，就看得到那一站。'
+           : '走完一趟，就會在這裡蓋到那一站的章。');
+  $('bookn').textContent = pend
+    ? '有 ' + pend + ' 張章等著蓋下去'
+    : (got ? '蓋到 ' + got + ' / ' + STAMPS.length + '，撥大鐘就看得到那一站'
+           : '走完一趟就來蓋一個');
   /* 不要在蓋到第一枚之後就把這行收掉。小孩走完一趟回到首頁，
      面對的是一座還寫著「大廳」的鐘——結果畫面講過的話他未必記得，
      而入口卡片要捲到第四張才看得到。首頁本來就只有這一條灰字，留著不佔位子。 */
@@ -2040,14 +2127,42 @@ var MARK = {
   shifen:   '<path d="M14 36 l4 -16 M30 36 l-4 -16" />' +
             '<path d="M13 30 h18 M15 24 h14" />' +
             '<path d="M8 22 v-8 h7 v8 M29 22 v-8 h7 v8" />' +
-            '<path d="M19 8 h6 l1.5 6 h-9 z" stroke-linejoin="round"/>'
+            '<path d="M19 8 h6 l1.5 6 h-9 z" stroke-linejoin="round"/>',
+  /* 保安：日式木造的山牆，門口一盞燈 */
+  baoan:    '<path d="M22 8 l12 10 h-24 z" stroke-linejoin="round"/>' +
+            '<path d="M12 18 v16 h20 v-16" />' +
+            '<path d="M19 25 h6 v9 h-6 z" />' +
+            '<path d="M14 24 h3 M27 24 h3" />' +
+            '<path d="M22 12 v3 M7 36 h30" />',
+  /* 冬山：瓜棚一樣的拱形屋頂 */
+  dongshan: '<path d="M8 32 q14 -24 28 0" />' +
+            '<path d="M14 32 q8 -15 16 0" />' +
+            '<path d="M22 19 v13" />' +
+            '<path d="M6 34 h32 M11 36 v4 M33 36 v4" />',
+  /* 多良：懸崖上的月台，下面是海 */
+  duoliang: '<path d="M7 20 h26" />' +
+            '<path d="M10 20 v6 M30 20 v6" />' +
+            '<path d="M6 26 h28 v4 h-28 z" stroke-linejoin="round"/>' +
+            '<path d="M5 35 q5 -3 10 0 t10 0 t10 0" />' +
+            '<path d="M5 40 q5 -3 10 0 t10 0 t10 0" />'
 };
-function markSVG(id, on){
+/* 握在手上的那顆印章。按下去的時候會往下壓。 */
+function handSVG(){
+  return '<svg class="hand" viewBox="0 0 54 54" aria-hidden="true">' +
+    '<rect x="19" y="6" width="16" height="16" rx="4" fill="#E0D4C2" stroke="#8A7660" stroke-width="2.4"/>' +
+    '<rect x="23" y="22" width="8" height="7" fill="#8A7660"/>' +
+    '<rect x="14" y="29" width="26" height="11" rx="3" fill="#C98357" stroke="#9A6440" stroke-width="2.4"/>' +
+    '<path d="M11 46 h32" stroke="#C3B49C" stroke-width="3" stroke-linecap="round" ' +
+      'stroke-dasharray="5 5"/>' +
+    '</svg>';
+}
+
+function markSVG(id, on, ink){
   if (!on)
     return '<svg class="mark" viewBox="0 0 44 44" aria-hidden="true">' +
       '<circle cx="22" cy="22" r="18" fill="none" stroke="#DED3C0" stroke-width="2" ' +
         'stroke-dasharray="5 5"/></svg>';
-  return '<svg class="mark" viewBox="0 0 44 44" aria-hidden="true">' +
+  return '<svg class="mark' + (ink ? ' ink' : '') + '" viewBox="0 0 44 44" aria-hidden="true">' +
     '<circle cx="22" cy="22" r="18" fill="#FBF5E8" stroke="#C98357" stroke-width="2.4"/>' +
     '<g fill="none" stroke="#C98357" stroke-width="1.9" stroke-linecap="round">' +
     (MARK[id] || '') + '</g></svg>';
@@ -2169,6 +2284,78 @@ var PLACE = {
     '<path d="M186 118 L150 220 M214 118 L250 220" stroke="#9FAFB8" stroke-width="4"/>' +
     '<path d="M188 132 h24 M186 150 h28 M182 172 h36 M177 198 h46" ' +
       'stroke="#C3B49C" stroke-width="5" stroke-linecap="round"/>' +
+    '</svg>',
+
+  /* 保安：台南的日式木造小站，早上九點半，門口掛著一盞燈。 */
+  baoan:
+    '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<path d="M0 156 L90 136 L180 158 L270 134 L350 158 L400 144 V220 H0 z" fill="#C6D7B8" opacity=".6"/>' +
+    '<g>' +
+      '<path d="M96 70 q14 -20 32 -3 q18 -14 28 6 q12 16 -8 22 q-26 7 -42 0 q-20 -8 -10 -25 z" ' +
+        'fill="#A8C296" stroke="#86A273" stroke-width="2" stroke-linejoin="round"/>' +
+      '<path d="M126 92 v78" stroke="#8A7660" stroke-width="7" stroke-linecap="round"/>' +
+    '</g>' +
+    '<g>' +
+      '<path d="M160 140 L244 94 L328 140 z" fill="#7E6A55" stroke="#60513F" stroke-width="2" ' +
+        'stroke-linejoin="round"/>' +
+      '<path d="M168 140 h152 v10 h-152 z" fill="#60513F"/>' +
+      '<rect x="174" y="150" width="140" height="54" fill="#FBF5E8" stroke="#B9A98F" stroke-width="2"/>' +
+      '<rect x="186" y="162" width="24" height="22" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="220" y="162" width="24" height="22" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+      '<rect x="272" y="160" width="28" height="44" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+      '<rect x="206" y="114" width="56" height="16" rx="3" fill="#FBF5E8" stroke="#B9A98F" stroke-width="1.8"/>' +
+      '<path d="M166 150 v16" stroke="#8A7660" stroke-width="3"/>' +
+      '<rect x="158" y="166" width="17" height="20" rx="3" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.8"/>' +
+    '</g>' +
+    '<path d="M0 208 H400 M0 216 H400" stroke="#9FAFB8" stroke-width="3.4"/>' +
+    '<path d="M18 204 v16 M60 204 v16 M102 204 v16 M144 204 v16 M186 204 v16 M228 204 v16 ' +
+      'M270 204 v16 M312 204 v16 M354 204 v16 M396 204 v16" stroke="#C3B49C" stroke-width="5"/>' +
+    '</svg>',
+
+  /* 冬山：宜蘭的瓜棚車站，一整排拱形的鋼棚。上午十一點零五分。 */
+  dongshan:
+    '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    '<path d="M0 142 L80 116 L170 140 L260 114 L340 142 L400 124 V220 H0 z" fill="#CBDCC0" opacity=".55"/>' +
+    '<path d="M0 172 L100 154 L200 174 L300 152 L400 172 V220 H0 z" fill="#B2CA9E" opacity=".7"/>' +
+    /* 一層一層套起來的拱，像瓜棚一路延伸出去 */
+    '<g fill="none" stroke="#A4BC93" stroke-width="7" stroke-linecap="round">' +
+      '<path d="M54 198 q146 -142 292 0" opacity=".35"/>' +
+      '<path d="M76 198 q124 -120 248 0" opacity=".5"/>' +
+      '<path d="M100 198 q100 -98 200 0" opacity=".7"/>' +
+      '<path d="M126 198 q74 -74 148 0" opacity=".9"/>' +
+    '</g>' +
+    '<g fill="none" stroke="#86A273" stroke-width="3">' +
+      '<path d="M200 102 v96 M164 116 v82 M236 116 v82"/>' +
+    '</g>' +
+    '<rect x="158" y="160" width="84" height="40" fill="#FBF5E8" stroke="#B9A98F" stroke-width="2"/>' +
+    '<rect x="172" y="172" width="22" height="20" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+    '<rect x="206" y="170" width="24" height="30" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+    '<path d="M0 206 H400 M0 214 H400" stroke="#9FAFB8" stroke-width="3.4"/>' +
+    '<path d="M22 202 v16 M64 202 v16 M106 202 v16 M148 202 v16 M190 202 v16 M232 202 v16 ' +
+      'M274 202 v16 M316 202 v16 M358 202 v16" stroke="#C3B49C" stroke-width="5"/>' +
+    '</svg>',
+
+  /* 多良：台東的海線月台蓋在崖上，下面就是太平洋。下午四點五十分。 */
+  duoliang:
+    '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    /* 海：越遠越淡，一道一道的浪 */
+    '<path d="M0 112 H400 V220 H0 z" fill="#C3DCE6" opacity=".55"/>' +
+    '<g stroke="#FBF5E8" stroke-width="3.4" fill="none" stroke-linecap="round" opacity=".75">' +
+      '<path d="M18 134 q16 -5 32 0 t32 0 M150 128 q16 -5 32 0 t32 0 M296 136 q16 -5 32 0 t32 0"/>' +
+      '<path d="M60 162 q20 -6 40 0 t40 0 M224 156 q20 -6 40 0 t40 0"/>' +
+      '<path d="M10 192 q24 -7 48 0 t48 0 M190 196 q24 -7 48 0 t48 0"/>' +
+    '</g>' +
+    /* 崖上的月台：雨棚、欄杆、鐵軌 */
+    '<g>' +
+      '<path d="M0 96 h300 v10 H0 z" fill="#8A7660"/>' +
+      '<path d="M26 106 v30 M118 106 v30 M210 106 v30 M286 106 v30" stroke="#8A7660" ' +
+        'stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M0 128 h300" stroke="#B9A98F" stroke-width="2.6"/>' +
+      '<path d="M0 136 h316 l-16 22 H0 z" fill="#D9CDB8" stroke="#B9A98F" stroke-width="2" ' +
+        'stroke-linejoin="round"/>' +
+      '<path d="M0 142 h300" stroke="#FBE6B8" stroke-width="3.4"/>' +
+      '<path d="M300 158 L330 220 H0 V158 z" fill="#B7A68E" opacity=".85"/>' +
+    '</g>' +
     '</svg>'
 };
 
@@ -2263,16 +2450,7 @@ function finish(){
                        '出來的，其他' + J.unit + '看了提示也到了。'
                      : '每一' + J.unit + '都到了。');
     $('againbtn').textContent = J.again;
-    /* 走完就蓋一枚章。章上印著時刻，那就是回首頁撥月台大鐘的鑰匙。 */
-    if (J.stamp){
-      var fresh = giveStamp(J.stamp);
-      $('gotstamp').innerHTML = fresh
-        ? markSVG(J.stamp, true) + '<span>蓋到「' + STAMP[J.stamp].n + '」的章了。' +
-          '回大廳把大鐘撥到 ' + stampWhen(J.stamp) + ' 看看。</span>'
-        : markSVG(J.stamp, true) + '<span>「' + STAMP[J.stamp].n + '」的章你已經有了。' +
-          '回大廳把大鐘撥到 ' + stampWhen(J.stamp) + '，就看得到。</span>';
-      $('gotstamp').classList.remove('hide');
-    }
+    showStamp();
     go('done');
     paintSky(st.stops[st.stops.length - 1].q.ansAbs);  /* 結果畫面停在最後那個時刻的天色 */
     return;
@@ -2283,6 +2461,7 @@ function finish(){
       ? '每一對都是一次就配到的。'
       : '全部配完了，中間配不上的時候又看了一次鐘面。';
     $('againbtn').textContent = '再配一次';
+    showStamp();
   } else {
     $('doneh').textContent = '這一輪完成了';
     var v = S.mode === 'set' ? '撥' : '答';
@@ -2292,8 +2471,25 @@ function finish(){
       : (S.solo > 0 ? '有 ' + S.solo + ' 題是自己' + v + '出來的，其他題看了提示也' + v + '到了。'
                     : '每一題都' + v + '到了。');
     $('againbtn').textContent = '再玩一輪';
+    showStamp();
   }
   go('done');
+}
+
+/* 結果畫面只說「拿到一張章」，章還沒蓋下去。
+   要走到紀念章台自己按一下，大鐘才認得那個時刻。
+   自動蓋掉的話，「蓋章」就只是一行通知，手上什麼事都沒發生。 */
+function showStamp(){
+  var id = stampOf();
+  if (!id) return;
+  var fresh = earnStamp(id);
+  var line;
+  if (fresh)      line = '拿到一張「' + STAMP[id].n + '」的章，去紀念章台蓋下來。';
+  else if (isPending(id)) line = '「' + STAMP[id].n + '」的章還在紀念章台等你蓋下去。';
+  else            line = '「' + STAMP[id].n + '」已經蓋好了。回大廳把大鐘撥到 ' +
+                         stampWhen(id) + '，就看得到。';
+  $('gotstamp').innerHTML = markSVG(id, !isPending(id)) + '<span>' + line + '</span>';
+  $('gotstamp').classList.remove('hide');
 }
 
 /* ---------- 換畫面 ---------- */
@@ -2348,9 +2544,10 @@ function restart(){
 
 /* ---------- 事件分派 ---------- */
 document.addEventListener('click', function(ev){
-  var el = ev.target.closest('[data-act],[data-set],[data-tog],[data-go],[data-ci],[data-gi],[data-pi]');
+  var el = ev.target.closest('[data-act],[data-set],[data-tog],[data-go],[data-ci],[data-gi],[data-pi],[data-stamp]');
   if (!el) return;
   if (el.dataset.go) return go(el.dataset.go);
+  if (el.dataset.stamp) return doStamp(el);
   if (el.dataset.ci !== undefined) return choose(+el.dataset.ci);
   if (el.dataset.gi !== undefined) return gchoose(+el.dataset.gi);
   if (el.dataset.pi !== undefined) return tapCard(+el.dataset.pi);
@@ -2377,7 +2574,7 @@ document.addEventListener('click', function(ev){
     S.step = +el.dataset.v;
     chips();
     if (S.story) return startStory(S.story.key);  /* 難度一換，整趟重來 */
-    if (S.view === 'done' || S.view === 'home') return;
+    if (S.view === 'done' || S.view === 'home' || S.view === 'book') return;
     return go(S.view);                           /* 難度一換就重開這一輪 */
   }
   if (el.dataset.tog){
