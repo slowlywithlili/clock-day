@@ -55,6 +55,10 @@
   }
 
   function main(){
+    ok('一開始在首頁', !$('#v-home').classList.contains('hide'));
+    ok('首頁有三個遊戲', document.querySelectorAll('[data-go]').length === 3);
+    $('[data-go="set"]').click();                  /* 先進「把鐘撥撥看」 */
+    ok('進得去撥鐘', !$('#v-set').classList.contains('hide'));
     chip('[data-tog="read"]');                     /* 打開讀數才量得到狀態 */
     ok('讀數面板打開', readState() >= 0, '讀到 ' + readState());
 
@@ -209,14 +213,14 @@
     setTimeout(function(){
       ok('450ms 之後按鈕回復可按', $('#gobtn').disabled === false);
       $('#gobtn').click();
-      ok('保護結束後按得動', target() !== tg2 || !$('#done').classList.contains('hide'));
+      ok('保護結束後按得動', target() !== tg2 || !$('#v-done').classList.contains('hide'));
       setTimeout(function(){
-        if (!$('#done').classList.contains('hide')) $('[data-act="again"]').click();
+        if (!$('#v-done').classList.contains('hide')) $('[data-act="again"]').click();
         /* 20-21（非同步）：答對後有連點保護，換題只能用 setTimeout 串 */
         chip('[data-v="30"]');
         hintRound(10, function(){
           chip('[data-v="60"]');
-          hourRound(5, report);
+          hourRound(5, modeTests);
         });
       }, 40);
     }, 520);
@@ -227,7 +231,7 @@
     setTimeout(function(){
       $('#gobtn').click();
       setTimeout(function(){
-        if (!$('#done').classList.contains('hide')) $('[data-act="again"]').click();
+        if (!$('#v-done').classList.contains('hide')) $('[data-act="again"]').click();
         setTimeout(cb, 20);
       }, 40);
     }, 500);
@@ -257,6 +261,120 @@
     advance(function(){ hourRound(n - 1, cb); });
   }
 
+
+  /* ---------- 看鐘選時間 ＋ 配對 ---------- */
+  function timeOf(txt){
+    var m = /(\d+)\s*點(?:\s*(\d+)\s*分)?/.exec(txt || '');
+    return m ? (+m[1] % 12) * 60 + (+(m[2] || 0)) : -1;
+  }
+
+  function modeTests(){
+    /* ===== 看鐘選時間 ===== */
+    $('#homebtn').click();
+    chip('[data-v="5"]');
+    $('[data-go="read"]').click();
+    ok('進得去看鐘選時間', !$('#v-read').classList.contains('hide'));
+    var ans = readState();
+    var picks = document.querySelectorAll('.pick'), i, right = -1, nRight = 0, vals = [];
+    ok('看鐘有四個選項', picks.length === 4, picks.length);
+    for (i = 0; i < picks.length; i++){
+      var v = timeOf(picks[i].textContent);
+      vals.push(v);
+      if (v === ans){ right = i; nRight++; }
+    }
+    ok('四個選項裡剛好一個是答案', nRight === 1, nRight + ' 個，答案 ' + ans + '，選項 ' + vals.join(','));
+    var uniq = {}, dup = false;
+    for (i = 0; i < vals.length; i++){ if (uniq[vals[i]]) dup = true; uniq[vals[i]] = 1; }
+    ok('選項沒有重複', !dup, vals.join(','));
+    ok('每個選項都是合法時刻', vals.every(function(v){ return v >= 0 && v < 720; }), vals.join(','));
+
+    /* 看鐘的時候鐘面不可以被撥動 */
+    pev('pointerdown', 0, 80, 51); pev('pointermove', 100, 80, 51); pev('pointerup', 100, 80, 51);
+    ok('看鐘時鐘面撥不動', readState() === ans, readState() + ' vs ' + ans);
+
+    /* 選錯：給提示、淡掉那一顆、不換題、不前進 */
+    var wrong = (right + 1) % 4;
+    document.querySelectorAll('.pick')[wrong].click();
+    ok('選錯給的提示用「慢慢來」開頭', $('#note').textContent.indexOf('慢慢來') === 0, $('#note').textContent);
+    ok('選錯的提示裡不出現「錯」', $('#note').textContent.indexOf('錯') < 0, $('#note').textContent);
+    ok('選錯的那一顆淡掉', document.querySelectorAll('.pick')[wrong].classList.contains('bad'));
+    ok('選錯不會換題', readState() === ans, readState());
+    ok('選錯時「下一題」還沒出現', $('#nextbtn').classList.contains('hide'));
+    document.querySelectorAll('.pick')[wrong].click();
+    ok('淡掉的選項再按沒反應', $('#note').textContent.indexOf('慢慢來') === 0);
+
+    /* 選對：給評語、出現下一題、而且剛出現時是停用的 */
+    document.querySelectorAll('.pick')[right].click();
+    ok('選對給評語', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
+    ok('選對後出現下一題', !$('#nextbtn').classList.contains('hide'));
+    ok('剛選對時下一題是停用的', $('#nextbtn').disabled === true);
+
+    /* ===== 配對（明牌） ===== */
+    $('#homebtn').click();
+    $('[data-go="pair"]').click();
+    ok('進得去配對', !$('#v-pair').classList.contains('hide'));
+    /* 每次 renderCards() 都會重建卡片，舊的 NodeList 立刻失效，
+       點下去不會冒泡到 document，看起來就像「按了沒反應」。一律現查現點。 */
+    function card(i){ return document.querySelectorAll('.card')[i]; }
+    var cards = document.querySelectorAll('.card');
+    /* 三對六張，手機上三欄兩列一次看得完。配對遊戲只要捲動就玩不下去，
+       尤其蓋牌模式要靠記住位置。 */
+    ok('配對是三對六張', cards.length === 6, cards.length);
+    var face = [], dig = [];
+    for (i = 0; i < cards.length; i++){
+      var lb = cards[i].getAttribute('aria-label');
+      (lb.indexOf('時鐘') === 0 ? face : dig).push({i:i, t:timeOf(lb)});
+    }
+    ok('三張鐘面三張時刻', face.length === 3 && dig.length === 3, face.length + '/' + dig.length);
+    var ft = face.map(function(x){ return x.t; }).sort(function(a,b){ return a-b; });
+    var dt = dig.map(function(x){ return x.t; }).sort(function(a,b){ return a-b; });
+    ok('鐘面和時刻是同一組時間', ft.join(',') === dt.join(','), ft + ' vs ' + dt);
+    var tight = false;
+    for (i = 1; i < ft.length; i++) if (Math.min(ft[i] - ft[i-1], 720 - (ft[i] - ft[i-1])) < 25) tight = true;
+    ok('三個時刻不會太接近（鐘面看得出差別）', !tight, ft.join(','));
+
+    /* 點兩張同一種牌＝只是改選，不算答錯 */
+    card(dig[0].i).click();
+    var noteBefore = $('#note').textContent;
+    card(dig[1].i).click();
+    ok('點兩張時刻卡不算答錯', $('#note').textContent === noteBefore, $('#note').textContent);
+    ok('改選到第二張', card(dig[1].i).classList.contains('sel'));
+
+    /* 配不上：給提示，兩張都不會變成已完成 */
+    var mis = -1;
+    for (i = 0; i < face.length; i++) if (face[i].t !== dig[1].t) mis = face[i].i;
+    card(mis).click();
+    ok('配不上時給提示', $('#note').textContent.indexOf('慢慢來') === 0, $('#note').textContent);
+    ok('配不上時不會算成完成', !card(mis).classList.contains('done'), '被標成完成了');
+
+    setTimeout(function(){
+      /* 配得上：兩張一起變成已完成 */
+      var okFace = -1;
+      for (i = 0; i < face.length; i++) if (face[i].t === dig[1].t) okFace = face[i].i;
+      card(dig[1].i).click();
+      card(okFace).click();
+      ok('配得上時兩張一起完成',
+         card(okFace).classList.contains('done') && card(dig[1].i).classList.contains('done'));
+      ok('配對成功給評語', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
+      ok('進度數字跟著走', $('#pcount').textContent === '1 / 3', $('#pcount').textContent);
+
+      /* ===== 蓋牌（記憶模式） ===== */
+      chip('[data-tog="cover"]');
+      var cv = document.querySelectorAll('.card');
+      ok('蓋牌模式重發一局', cv.length === 6, cv.length);
+      var leak = 0;
+      for (i = 0; i < cv.length; i++){
+        if (cv[i].getAttribute('aria-label') !== '蓋著的牌') leak++;
+        if (/\d/.test(cv[i].textContent)) leak++;
+      }
+      ok('蓋著的牌不洩漏時刻', leak === 0, leak + ' 張洩漏');
+      card(0).click();
+      ok('點一下會翻開', card(0).getAttribute('aria-label') !== '蓋著的牌',
+         card(0).getAttribute('aria-label'));
+      chip('[data-tog="cover"]');                  /* 關掉，不要留給下一次 */
+      report();
+    }, 800);
+  }
 
   function report(){
     document.title = T_bad.length
