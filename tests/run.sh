@@ -1,6 +1,11 @@
 #!/bin/bash
 # 把 tail 接到當下的 index.html 後面，跑 headless Chrome，看 document.title
 cd "$(dirname "$0")"
+
+# 先跑原始碼守門：確保沒有動到乘乘熱氣球的存檔（同一個 origin，共用 localStorage）。
+# 這一關沒過就不用往下跑了。
+python3 -I guard.py || exit 1
+
 CHR="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
 mkdir -p build
 cat ../index.html tail.txt > build/t.html

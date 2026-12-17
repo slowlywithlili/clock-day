@@ -162,12 +162,26 @@ SVG 畫的指針，螢幕閱讀器完全讀不到。鐘面卡片要寫 `aria-lab
 
 ## 上線前一定要處理
 
-1. **localStorage 的 key 一定要跟乘乘熱氣球分開。**（這一條現在是真的了，兩個站都上線了。）
+1. **localStorage 的 key 一定要跟乘乘熱氣球分開。**（兩個站都上線了，這條是真的要守的。）
+
    `slowlywithlili.github.io/mul99/` 和 `slowlywithlili.github.io/clock-day/` 是**同一個 origin**，
-   共用同一份 localStorage。這邊寫壞了會毀掉小孩在乘乘熱氣球累積的貼紙和小綠點。
-   - key 一律加前綴（例如 `lili.clock.v1`）
-   - **絕對不要** `localStorage.clear()`，也不要遍歷所有 key
-   - 照抄 `blankPlayer` / `fixPlayer` / `okSave` 那套白名單驗證
+   共用同一份 localStorage。這邊寫壞了會毀掉小孩在乘乘熱氣球累積的貼紙和小綠點，
+   而且**不會有任何錯誤訊息**，就是靜靜地不見。
+
+   乘乘熱氣球目前用的 key 只有兩個：`mul99-adventure-v1`、`mul99-adventure-v1-bak`。
+   它自己沒有 `clear()`、也沒有遍歷所有 key，所以它不會反過來動我們的。
+
+   **規則（`tests/guard.py` 會擋，不是靠記性）：**
+   - 本站所有 key 一律用 `clockday.` 前綴，而且要寫成具名常數
+     （`var LS_KEY = 'clockday.progress.v1'`），不要用算出來的字串
+   - **絕對不要** `localStorage.clear()` —— 那是清掉整個 origin，兩邊一起沒
+   - **絕對不要**遍歷所有 key（`Object.keys(localStorage)`、`localStorage.key()`、`for…in`）
+   - 原始碼裡不要出現 `mul99` 字樣
+   - 讀進來一樣要白名單驗證（參考乘乘熱氣球的 `blankPlayer` / `fixPlayer` / `okSave`）
+
+   **獎勵系統要各算各的。** 金幣、貼紙、熟練度都存在自己的 key 底下，
+   兩個站的獎勵互不相通也互不影響。要「一個錢包兩邊共用」的話必須另外設計，
+   而且會讓兩邊的改動互相牽動 —— 一人維護不建議。
 2. **注音字型**。動態拼出來的中文（「三點四十五分」）如果有字沒出現在 `index.html` 的原始碼裡，就會掉字。
    國字數字和「點 / 分 / 半 / 剛 / 走過 / 還沒到」這類字要做成明表寫進原始碼。
 3. **真機 Safari 實測拖曳**。headless Chrome 測不出 iPad 的觸控，一定要自己用手指玩一次。
@@ -178,8 +192,13 @@ SVG 畫的指針，螢幕閱讀器完全讀不到。鐘面卡片要寫 `aria-lab
 ## 測試
 
 ```bash
-tests/run.sh          # 110 項，看 document.title 是 CLOCK OK(n)
+tests/run.sh          # 先跑 guard.py，再跑 110 項瀏覽器測試
+python3 -I tests/guard.py   # 只跑存檔守門
 ```
+
+`guard.py` 不開瀏覽器，直接掃 `index.html`，在「加存檔」這件事做錯之前就攔下來。
+它自己驗過擋得住這六種寫法：key 撞名、key 沒前綴、`clear()`、遍歷所有 key、
+用算出來的字串當 key、常數宣告的前綴是錯的。
 
 `run.sh` 會把 `tests/tail.txt` 接到當下的 `index.html` 後面再跑，程式一改直接跑就好。
 測試用合成的 PointerEvent 真的去拖指針，所以 `setPointerCapture` 要包 try/catch
