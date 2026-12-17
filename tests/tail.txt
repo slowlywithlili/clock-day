@@ -56,7 +56,7 @@
 
   function main(){
     ok('一開始在首頁', !$('#v-home').classList.contains('hide'));
-    ok('首頁有三個遊戲', document.querySelectorAll('[data-go]').length === 3);
+    ok('首頁有四個遊戲', document.querySelectorAll('[data-go]').length === 4);
     $('[data-go="set"]').click();                  /* 先進「把鐘撥撥看」 */
     ok('進得去撥鐘', !$('#v-set').classList.contains('hide'));
     chip('[data-tog="read"]');                     /* 打開讀數才量得到狀態 */
@@ -314,8 +314,7 @@
     $('[data-go="pair"]').click();
     ok('進得去配對', !$('#v-pair').classList.contains('hide'));
     /* 每次 renderCards() 都會重建卡片，舊的 NodeList 立刻失效，
-       點下去不會冒泡到 document，看起來就像「按了沒反應」。一律現查現點。 */
-    function card(i){ return document.querySelectorAll('.card')[i]; }
+       點下去不會冒泡到 document，看起來就像「按了沒反應」。一律現查現點（共用的 card()）。 */
     var cards = document.querySelectorAll('.card');
     /* 三對六張，手機上三欄兩列一次看得完。配對遊戲只要捲動就玩不下去，
        尤其蓋牌模式要靠記住位置。 */
@@ -368,12 +367,125 @@
         if (/\d/.test(cv[i].textContent)) leak++;
       }
       ok('蓋著的牌不洩漏時刻', leak === 0, leak + ' 張洩漏');
-      card(0).click();
-      ok('點一下會翻開', card(0).getAttribute('aria-label') !== '蓋著的牌',
-         card(0).getAttribute('aria-label'));
-      chip('[data-tog="cover"]');                  /* 關掉，不要留給下一次 */
-      report();
+      coverFlip(5);
     }, 800);
+  }
+
+  function opened(){
+    var cs = document.querySelectorAll('.card'), n = 0, i;
+    for (i = 0; i < cs.length; i++)
+      if (!cs[i].classList.contains('done') && cs[i].getAttribute('aria-label') !== '蓋著的牌') n++;
+    return n;
+  }
+  function card(i){ return document.querySelectorAll('.card')[i]; }
+  function freeCards(){
+    var cs = document.querySelectorAll('.card'), out = [], i;
+    for (i = 0; i < cs.length; i++) if (!cs[i].classList.contains('done')) out.push(i);
+    return out;
+  }
+
+  /* 蓋牌模式最重要的一條：選好兩張之後沒對上，要「兩張一起」翻回來，
+     不是點一個翻一個。配對的時刻是隨機發的，所以找不到不成對的那一組就重發一局再試。 */
+  function coverFlip(tries){
+    if (tries <= 0){ ok('找得到配不上的兩張', false); return finishCover(); }
+    var f = freeCards();
+    if (f.length < 2){ chip('[data-tog="cover"]'); chip('[data-tog="cover"]'); return coverFlip(tries - 1); }
+    card(f[0]).click();
+    ok('蓋牌：翻開第一張', opened() === 1, opened());
+    card(f[0]).click();
+    ok('蓋牌：點同一張不會收回去（收得回去等於可以免費偷看）', opened() === 1, opened());
+    card(f[1]).click();
+    ok('蓋牌：翻第二張時兩張一起亮著', opened() === 2, opened());
+    var matched = card(f[0]).classList.contains('done');
+    if (matched){                                   /* 剛好配到：換兩張再試 */
+      setTimeout(function(){ coverFlip(tries - 1); }, 200);
+      return;
+    }
+    ok('蓋牌：配不上時兩張都還亮著（看得清楚自己翻到什麼）', opened() === 2, opened());
+    setTimeout(function(){
+      ok('蓋牌：配不上，兩張一起翻回去', opened() === 0, opened() + ' 張還亮著');
+      finishCover();
+    }, 1700);
+  }
+  function finishCover(){
+    chip('[data-tog="cover"]');                     /* 關掉，不要留給下一段 */
+    storyTests();
+  }
+
+  /* ---------- 小熊的一天 ---------- */
+  /* 每一站的時刻不是寫死的，是在一個區間裡隨機抽。
+     小孩如果記住「起床就是 7 點」，學會的是背答案不是讀鐘。 */
+  var DAYW = [[390,450],[430,470],[690,750],[930,990],[1110,1200],[1230,1290]];
+  var DAYK = ['set','read','set','read','set','read'];
+
+  function inWindow(t12, lo, hi, step){
+    for (var m = Math.ceil(lo / step) * step; m <= hi; m += step)
+      if (m % 720 === t12) return true;
+    return false;
+  }
+  function askedTime(){
+    var m = /(\d+)點(?:(\d+)分)?/.exec($('#target').textContent || '');
+    return m ? (+m[1] % 12) * 60 + (+(m[2] || 0)) : -1;
+  }
+
+  function storyTests(){
+    $('#homebtn').click();
+    chip('[data-v="5"]');
+    var sky0;
+    $('[data-go="story"]').click();
+    ok('進得去小熊的一天', $('#title').textContent === '小熊的一天', $('#title').textContent);
+    ok('情境條出現', !$('#scene').classList.contains('hide'));
+    ok('情境條有話說', ($('#scenetxt').textContent || '').length > 3, $('#scenetxt').textContent);
+    ok('進度條有六站', $('#scenetxt').querySelectorAll('.day i').length === 6,
+       $('#scenetxt').querySelectorAll('.day i').length);
+    ok('第一站是撥鐘', !$('#v-set').classList.contains('hide'));
+    sky0 = $('#sky').style.getPropertyValue('--sky1');
+    ok('天色有設定', /^#/.test(sky0), sky0);
+    walk(0, sky0);
+  }
+
+  function walk(i, sky0){
+    if (i >= 6){
+      ok('走完六站會看到一天的時間表', !$('#daylist').classList.contains('hide'));
+      /* 標題列和 h2 不可以講同一件事 */
+      ok('結果畫面標題列留遊戲名字', $('#title').textContent === '小熊的一天', $('#title').textContent);
+      ok('結果畫面的 h2 只講結果', $('#doneh').textContent === '一天走完了', $('#doneh').textContent);
+      ok('時間表有六列', $('#daylist').querySelectorAll('li').length === 6,
+         $('#daylist').querySelectorAll('li').length);
+      var skyEnd = $('#sky').style.getPropertyValue('--sky1');
+      ok('最後一站的天色跟第一站不一樣（白天→夜晚）', skyEnd !== sky0, sky0 + ' → ' + skyEnd);
+      $('#homebtn').click();
+      ok('回首頁天色回到原本的奶油底',
+         $('#sky').style.getPropertyValue('--sky1').toUpperCase() === '#FDFAF0',
+         $('#sky').style.getPropertyValue('--sky1'));
+      ok('回首頁情境條收起來', $('#scene').classList.contains('hide'));
+      return report();
+    }
+    var isSet = !$('#v-set').classList.contains('hide');
+    ok('第 ' + (i+1) + ' 站的玩法對', isSet === (DAYK[i] === 'set'), isSet ? 'set' : 'read');
+    ok('第 ' + (i+1) + ' 站的進度是 ' + (i+1) + '/6',
+       ($('#count').textContent + $('#rcount').textContent).indexOf((i+1) + ' / 6') >= 0,
+       $('#count').textContent + '｜' + $('#rcount').textContent);
+    var t = isSet ? askedTime() : readState();
+    ok('第 ' + (i+1) + ' 站的時刻落在該站的時段裡',
+       inWindow(t, DAYW[i][0], DAYW[i][1], 5), t + ' 不在 ' + DAYW[i].join('-'));
+
+    if (isSet){
+      ok('撥到第 ' + (i+1) + ' 站的時刻', setTo(t), readState());
+      $('#gobtn').click();
+      ok('第 ' + (i+1) + ' 站撥對了', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
+      setTimeout(function(){ $('#gobtn').click(); setTimeout(function(){ walk(i + 1, sky0); }, 60); }, 500);
+    } else {
+      var ps = document.querySelectorAll('.pick'), hit = -1, j;
+      for (j = 0; j < ps.length; j++){
+        var mm = /(\d+)點(?:(\d+)分)?/.exec(ps[j].textContent);
+        if (mm && (+mm[1] % 12) * 60 + (+(mm[2] || 0)) === t) hit = j;
+      }
+      ok('第 ' + (i+1) + ' 站選得到答案', hit >= 0);
+      document.querySelectorAll('.pick')[hit].click();
+      ok('第 ' + (i+1) + ' 站選對了', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
+      setTimeout(function(){ $('#nextbtn').click(); setTimeout(function(){ walk(i + 1, sky0); }, 60); }, 500);
+    }
   }
 
   function report(){
