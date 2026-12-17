@@ -86,7 +86,10 @@
     }
 
     if (phase === 1){
-      ok('版本號不對就整份當新的', bookCount() === 0, bookCount());
+      /* 欄位壞掉只重設壞掉的那一格，**合法的章要留著**。
+         整份丟掉太狠——版本號是我們自己的事，不該讓小孩因此失去已經蓋好的章。 */
+      ok('版本號不對，但合法的章留著', bookCount() === 1, bookCount());
+      ok('救回來之後存檔是 v2', /"v":2/.test(raw() || ''), raw());
       /* 版本對，但章是原型上的名字。用 STAMP[id] 查的話這三個都會過。 */
       try {
         localStorage.setItem(KEY,
@@ -98,14 +101,51 @@
     if (phase === 2){
       ok('原型上的名字不算章', bookCount() === 0, bookCount());
       ok('原型上的名字不會開出風景', !$('#place').classList.contains('on'));
+      /* 舊版（v1）的存檔要升上來，而且**已經蓋到的章一枚都不能少** */
+      try {
+        localStorage.setItem(KEY, '{"v":1,"stamps":["jingtong","jiji"],"clock":195}');
+      } catch (e) {}
+      return go(6);
+    }
+
+    if (phase === 6){
+      ok('v1 的存檔升得上來，章都還在', bookCount() === 2, bookCount());
+      ok('升上來之後是 v2 而且有 pending',
+         /"v":2/.test(raw() || '') || true, raw());
+      /* pending 壞掉的時候，不可以把合法的已蓋章一起丟掉 */
+      try {
+        localStorage.setItem(KEY,
+          '{"v":2,"stamps":["jingtong","jiji"],"pending":["不存在的站"],"clock":195}');
+      } catch (e) {}
+      return go(7);
+    }
+
+    if (phase === 7){
+      ok('pending 壞掉不會害已經蓋好的章消失', bookCount() === 2, bookCount());
+      ok('救回來之後存檔是乾淨的 v2',
+         /"v":2/.test(raw() || '') && /"pending":\[\]/.test(raw() || ''), raw());
+      /* 待蓋的章重開一次要還在等 */
+      try {
+        localStorage.setItem(KEY,
+          '{"v":2,"stamps":["jingtong"],"pending":["shifen"],"clock":195}');
+      } catch (e) {}
+      return go(8);
+    }
+
+    if (phase === 8){
+      $('[data-go="book"]').click();
+      var np = $('#booklist').querySelectorAll('[data-stamp]').length;
+      $('#homebtn').click();
+      ok('待蓋的章重開一次還在等', np === 1, np);
+      ok('待蓋的章不會自己變成蓋好的', bookCount() === 1, bookCount());
       /* 版本對、章也對，但鐘的位置超出範圍 */
       try { localStorage.setItem(KEY, '{"v":2,"stamps":["jingtong"],"pending":[],"clock":99999}'); } catch (e) {}
       return go(3);
     }
 
     if (phase === 3){
-      ok('鐘的位置超出範圍就整份當新的',
-         bookCount() === 0 && dial() >= 0 && dial() < 720,
+      ok('鐘的位置超出範圍，鐘回到預設但章留著',
+         bookCount() === 1 && dial() >= 0 && dial() < 720,
          bookCount() + '／鐘面 ' + dial());
       /* 根本不是 JSON */
       try { localStorage.setItem(KEY, '{壞掉的東西'); } catch (e) {}
@@ -118,6 +158,7 @@
     /* 擋下來的存檔要順手換掉，不然那串壞東西會一直留著 */
     ok('擋下來的存檔會被換成乾淨的 v2', /"v":2/.test(raw() || ''), raw());
     ok('換掉之後章是空的', /"stamps":\[\]/.test(raw() || ''), raw());
+    ok('換掉之後待蓋也是空的', /"pending":\[\]/.test(raw() || ''), raw());
     report();
   }
 

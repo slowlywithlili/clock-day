@@ -66,7 +66,7 @@
        $('#title').textContent === '紀念章台',
        $('#title').textContent + '／章台 hide=' + $('#v-book').classList.contains('hide'));
     ok('紀念章台不是首頁的一部分', !$('#v-home').contains($('#booklist')));
-    ok('紀念章台的背景不是大廳', !$('#hall').classList.contains('on'));
+    ok('紀念章台看不到大廳的圖', $('#v-home').classList.contains('hide'));
   }
   function closeBook(){
     $('#homebtn').click();
@@ -81,20 +81,24 @@
     closeBook();
     return n;
   }
-  /* 把所有等著蓋的章一口氣蓋完。動畫跑 430ms，要等它落地。 */
-  function stampAll(done){
+  /* 把所有等著蓋的章一口氣蓋完。動畫跑 470ms，要等它落地。
+     一定要有次數上限——兩個分支都遞迴的話，蓋不下去的時候會一路重試，
+     測試最後連報告都等不到，看起來像整包掛掉。 */
+  function stampAll(done, n){
+    n = n || 0;
     openBook();
     var b = $('#booklist').querySelector('[data-stamp]');
-    if (!b){ closeBook(); return done(); }
+    if (!b || n > STAMPN + 2){
+      ok('蓋得完，不會卡在同一枚', !b, '還剩 ' +
+         $('#booklist').querySelectorAll('[data-stamp]').length + ' 枚蓋不下去');
+      closeBook();
+      return done();
+    }
     b.click();
-    setTimeout(function(){
-      var still = $('#booklist').querySelector('[data-stamp]');
-      $('#homebtn').click();
-      if (still) return stampAll(done);
-      stampAll(done);
-    }, 600);
+    setTimeout(function(){ $('#homebtn').click(); stampAll(done, n + 1); }, 700);
   }
 
+  var STAMPN = 7;
   function opa(el){ return +(el.style.opacity || (el.classList.contains('on') ? 1 : 0)); }
   function sign(){ return $('#sign').textContent; }
   /* 只看 class 和透明度的話，PLACE[id] 拿不到圖、innerHTML 是空的也會過。
@@ -124,13 +128,35 @@
     for (var pk in PLACES){
       var btn = $('[data-go="' + pk + '"]');
       var nm = btn && btn.querySelector('b');
-      /* 比的是 <b> 的第一段文字：卡片的大標就是地名，說明句在裡面的 <span> */
+      /* 比的是 <b> 的第一段文字：按鈕的大標就是地名，提示字在裡面的 <span> */
       if (!nm || (nm.firstChild.textContent || '').trim() !== PLACES[pk]) miss += pk + ' ';
     }
-    ok('八張卡片都寫著站裡的地名', !miss, miss);
-    ok('八張卡片都在首頁上',
-       document.querySelectorAll('#v-home [data-go]').length === 8,
-       document.querySelectorAll('#v-home [data-go]').length);
+    ok('八個地方都寫著站裡的地名', !miss, miss);
+    ok('八個地方都在那張圖上，不是排成一排清單',
+       document.querySelectorAll('#v-home .spots .spot[data-go]').length === 8,
+       document.querySelectorAll('#v-home .spots .spot[data-go]').length);
+    ok('首頁有畫出來的大廳', !!$('#v-home .hallbg'));
+    ok('大廳的背景不是空的',
+       $('#v-home .hallbg').children.length >= 6, $('#v-home .hallbg').children.length);
+    /* 排成一張圖，不是排成一條清單：八個地方要落在三列上（3 / 2 / 3）。
+       只數個數的話，改成直排也會過。 */
+    var rows = {}, order = [];
+    [].forEach.call(document.querySelectorAll('#v-home .spot'), function(b){
+      var y = Math.round(b.getBoundingClientRect().top);
+      var key = order.filter(function(o){ return Math.abs(o - y) < 8; })[0];
+      if (key === undefined){ key = y; order.push(y); }
+      rows[key] = (rows[key] || 0) + 1;
+    });
+    var shape = order.sort(function(a, b){ return a - b; })
+                     .map(function(y){ return rows[y]; }).join('-');
+    ok('八個地方排成 3-2-3 三列', shape === '3-2-3', shape);
+    /* 觸控面積：小孩的手指按不到 44×44 以下的東西 */
+    var small = '';
+    [].forEach.call(document.querySelectorAll('#v-home .spot'), function(b){
+      var r = b.getBoundingClientRect();
+      if (r.width < 44 || r.height < 44) small += b.textContent.slice(0, 4) + ' ';
+    });
+    ok('每個地方都按得到（至少 44×44）', !small, small);
     /* 章冊不可以攤在首頁上 */
     ok('首頁看不到章冊', !$('#booklist') ||
        $('#v-book').classList.contains('hide'));
@@ -669,7 +695,7 @@
          這裡要的是雙向成立：有窗 ⟺ 不是奶油底。 */
       ok(lab + '回首頁天色跟大鐘對得起來', winOn() !== skyIsCream(),
          $('#sky').style.getPropertyValue('--sky1') + '／窗 ' + winOn());
-      ok(lab + '回首頁大廳的背景回來了', $('#hall').classList.contains('on'));
+      ok(lab + '回首頁大廳的圖回來了', !!$('#v-home .hallbg'));
       ok(lab + '回首頁情境條收起來', $('#scene').classList.contains('hide'));
       di++;
       return nextDiff();
@@ -792,7 +818,7 @@
          這裡要的是雙向成立：有窗 ⟺ 不是奶油底。 */
       ok(lab + '回首頁天色跟大鐘對得起來', winOn() !== skyIsCream(),
          $('#sky').style.getPropertyValue('--sky1') + '／窗 ' + winOn());
-      ok(lab + '回首頁大廳的背景回來了', $('#hall').classList.contains('on'));
+      ok(lab + '回首頁大廳的圖回來了', !!$('#v-home .hallbg'));
       ti++;
       return nextTrip();
     }
@@ -967,13 +993,26 @@
     var pend = $('#booklist').querySelectorAll('.pend').length;
     ok('章台列出等著蓋的章', pend > 0, pend);
     ok('等著蓋的那一列整列都是按鈕',
-       !!$('#booklist .pend [data-stamp]'), '沒有按鈕');
+       !!$('#booklist .pend > button[data-stamp]'), '沒有按鈕');
+    /* 按下去之後動畫跑完才算蓋。中途按回去就不算——
+       不然「蓋章」這個動作可以半途取消卻照樣生效。 */
+    var leaveId = $('#booklist [data-stamp]').getAttribute('data-stamp');
+    $('#booklist [data-stamp]').click();
+    $('#homebtn').click();
     ok('章台說明有講還沒蓋',
        ($('#bookintro').textContent || '').indexOf('還沒蓋') >= 0, $('#bookintro').textContent);
     closeBook();
-    ok('首頁入口也會說有幾張等著蓋',
-       ($('#bookn').textContent || '').indexOf('等著蓋') >= 0, $('#bookn').textContent);
-    return stampAll(function(){ homeTests2(); });
+    ok('首頁的紀念章台會說有幾張要蓋',
+       ($('#bookn').textContent || '').indexOf('要蓋') >= 0, $('#bookn').textContent);
+    return setTimeout(function(){
+      openBook();
+      var ids = [].map.call($('#booklist').querySelectorAll('[data-stamp]'), function(b){
+        return b.getAttribute('data-stamp');
+      });
+      ok('蓋到一半按回去，那一枚不算蓋', ids.indexOf(leaveId) >= 0, leaveId + '／' + ids);
+      closeBook();
+      stampAll(function(){ homeTests2(); });
+    }, 700);
   }
 
   function homeTests2(){
@@ -990,7 +1029,7 @@
     chip('[data-v="1"]');
     /* 先讀首頁入口，再走進章台。順序反過來的話，章台重畫會把
        「首頁入口沒即時更新」這個 bug 蓋掉。 */
-    ok('首頁的入口就會報蓋到幾個',
+    ok('首頁的紀念章台就會報蓋到幾個',
        ($('#bookn').textContent || '').indexOf('7 / 7') >= 0, $('#bookn').textContent);
     ok('七枚章都蓋到了', bookCount() === 7, bookCount());
     var bt = bookText();
@@ -1062,11 +1101,12 @@
     ok('進遊戲風景收起來', !$('#place').classList.contains('on'));
     ok('進遊戲天色回到不透明', +($('#sky').style.opacity || 1) === 1,
        $('#sky').style.opacity);
-    ok('進遊戲大廳的背景收起來', !$('#hall').classList.contains('on'));
+    ok('進遊戲大廳的圖跟著收起來', $('#v-home').classList.contains('hide'));
     $('#homebtn').click();
     ok('回首頁鐘停在剛剛的位置', readState() === 400, readState());
     ok('回首頁風景跟著回來', winOn());
-    ok('回首頁大廳的背景回來了', $('#hall').classList.contains('on'));
+    ok('回首頁大廳的圖回來了', !$('#v-home').classList.contains('hide') &&
+       !!$('#v-home .hallbg'));
 
     ok('撥到 9:00', setTo(540), readState());
 
