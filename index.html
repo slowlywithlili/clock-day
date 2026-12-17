@@ -65,6 +65,8 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
   color:var(--ink);font-family:var(--zh);font-size:21px;cursor:pointer;touch-action:manipulation;
   box-shadow:0 4px 12px var(--shadow)}
 .btn:active{transform:translateY(1px);box-shadow:0 2px 6px var(--shadow)}
+.btn:disabled{opacity:.45;box-shadow:none;cursor:default}
+.btn:disabled:active{transform:none}
 .btn.go{background:var(--mint);color:#2B3A31;font-size:23px;flex:1.6}
 .btn.ghost{background:var(--surface2);color:var(--muted);font-size:18px;flex:.85}
 
@@ -194,7 +196,6 @@ var S = {
   solo: 0,         /* 這一輪沒用提示就撥對的題數 */
   used: false,     /* 這一題用過提示或撥錯過 */
   phase: 'ask',    /* ask | ok */
-  okAt: 0,         /* 答對的時間，用來擋連點 */
   sel: 'm',        /* 現在選到哪一根針 */
   sc: {mins:false, arc:false, read:false},
   seen: []
@@ -289,11 +290,13 @@ clock.addEventListener('pointerdown', function(ev){
   if (r < 15 || r > 96) return;                 /* 中心的小圓和鐘面外不抓 */
   var a = angOf(p);
   var dm = diff(a, mAngle(S.t)), dh = diff(a, hAngle(S.t));
-  /* 超出短針長度的地方只可能是長針。兩針疊在一起時（例如 12:00）角度分不出來，
-     就維持現在選到的那一根，不要每次都搶給長針——不然短針永遠拖不到。 */
+  /* 兩針疊在一起時（例如 12:00）角度分不出誰是誰，改用半徑判斷：
+     短針只到 r≈46，所以外圈只可能是長針，內圈就給短針——長針夠長，
+     想抓長針往外按就好。不要用「維持上一次選的那根」，那樣預設選長針時
+     12:00 的短針永遠選不到，而且點準另一根也會被舊選擇蓋掉。 */
   var pick;
-  if (r > 56) pick = 'm';
-  else if (Math.abs(dm - dh) < 7) pick = S.sel;
+  if (r > 54) pick = 'm';
+  else if (Math.abs(dm - dh) < 7) pick = 'h';
   else pick = (dm < dh) ? 'm' : 'h';
   S.sel = pick;
   clock.classList.remove('anim');
@@ -365,6 +368,7 @@ function makeQ(){
     (minOf(t) === 0 ? '' : minOf(t) + '<span class="u">分</span>');
   $('count').textContent = (S.n + 1) + ' / ' + S.total;
   $('gobtn').textContent = '好了';
+  $('gobtn').disabled = false;
   $('hintbtn').classList.remove('hide');
   /* 說明句和提示句共用這一個位置。一個畫面只留一句灰字，提示出現時取代說明，不疊第二行。 */
   say('長針管「分」，短針管「點」。用手指轉，撥好了再按「好了」。', false);
@@ -406,16 +410,19 @@ function praise(){
 function submit(){
   endDrag();
   if (S.phase === 'ok'){                 /* 這時按鈕是「下一題」 */
-    /* 小孩很容易連點兩下。剛答對的那一下不要馬上被吃掉，評語要看得到。 */
-    if (Date.now() - S.okAt < 450) return;
     S.n++;
     if (S.n >= S.total) return finish();
     return makeQ();
   }
   if (S.t === S.target){
     S.phase = 'ok';
-    S.okAt = Date.now();
     if (!S.used) S.solo++;
+    /* 小孩很容易連點兩下，第二下會把剛出現的評語吃掉。
+       所以短暫停用按鈕——而且要讓它「看起來」就是不能按的，
+       不要默默丟掉點擊（按得下去卻沒反應更糟）。 */
+    var g = $('gobtn');
+    g.disabled = true;
+    setTimeout(function(){ g.disabled = false; }, 450);
     say(praise(), true);
     $('gobtn').textContent = S.n + 1 >= S.total ? '看結果' : '下一題';
     $('hintbtn').classList.add('hide');

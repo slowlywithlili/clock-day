@@ -44,11 +44,14 @@
     pev('pointerup', toAng, r, id);
   }
   function mAng(t){ return (t % 60) * 6; }
+  /* 回傳有沒有真的設到。ok 階段 nudge() 是直接 return 的，
+     不檢查的話測試會「看起來有測、其實一格都沒動」。 */
   function setTo(mins){
     var guard = 0;
     while (readState() % 60 !== mins % 60 && guard++ < 70) $('[data-act="m+"]').click();
     guard = 0;
     while (readState() !== mins && guard++ < 14) $('[data-act="h+"]').click();
+    return readState() === mins;
   }
 
   function main(){
@@ -146,17 +149,19 @@
     ok('切到半點後鐘面合法', readState() % 30 === 0, readState());
     ok('切到半點後題目合法', target() % 30 === 0, target());
 
-    /* 15. 拖到一半按「好了」：手勢要收掉，答對後指針不能再被拖走 */
+    /* 15. 兩針疊在一起時（12:00）要選得到短針：內圈給短針、外圈給長針。
+           注意切難度會重新出題、鐘面也會被重設，所以難度要先切好再 setTo。 */
     chip('[data-v="5"]');
-    var tg2 = target();
-    setTo(tg2);
-    pev('pointerdown', mAng(readState()), 80, 31);
-    $('#gobtn').click();
-    ok('拖曳中送出仍判對', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
-    pev('pointermove', mAng(readState()) + 60, 80, 31);
-    ok('答對後指針拖不動', readState() === tg2, readState());
-    pev('pointerup', mAng(readState()), 80, 31);
-    ok('連點不會馬上吃掉評語', target() === tg2, '題目被吃掉了');
+    ok('設到 12:00', setTo(0), readState());
+    pev('pointerdown', 0, 30, 41);                 /* 內圈：短針 */
+    pev('pointermove', 60, 30, 41);
+    pev('pointerup', 60, 30, 41);
+    ok('重疊時按內圈拖到的是短針（分沒被動到）', readState() % 60 === 0 && readState() !== 0, readState());
+    ok('設回 12:00', setTo(0), readState());
+    pev('pointerdown', 0, 80, 42);                 /* 外圈：長針 */
+    pev('pointermove', 30, 80, 42);
+    pev('pointerup', 30, 80, 42);
+    ok('重疊時按外圈拖到的是長針', readState() === 5, readState());
 
     /* 16. 指針真的畫在鐘面上（transform-origin 套兩遍的話筆尖會飛出去） */
     var sv = document.getElementById('clock'), fb = sv.getBoundingClientRect();
@@ -172,9 +177,9 @@
 
     /* 17. 短針區塊的標籤不可以壓到任何一根針（它是鷹架，不是遮擋物） */
     chip('[data-tog="arc"]');
-    var clash = '';
+    var clash = '', setOK = 0;
     [0, 20, 40, 100, 220, 340, 460, 580, 700].forEach(function(t){
-      setTo(t);
+      if (setTo(t)) setOK++;
       var lb = document.getElementById('arctext').getBoundingClientRect();
       ['#hhand line', '#mhand line'].forEach(function(sel){
         var hb = document.querySelector(sel).getBoundingClientRect();
@@ -183,37 +188,75 @@
       });
     });
     ok('短針區塊標籤不壓到指針', clash === '', clash);
+    ok('標籤測試真的有切過九個鐘面', setOK === 9, setOK + '/9');
     chip('[data-tog="arc"]');
 
-    /* 18（非同步）：12 點多的短針提示。
-       答對後有連點保護，所以換題要等，這段只能用 setTimeout 串。 */
-    chip('[data-v="30"]');
-    seek12(60);
-  }
+    /* 18. 拖到一半按「好了」：手勢要收掉，答對後指針不能再被拖走 */
+    chip('[data-v="5"]');
+    var tg2 = target();
+    ok('設到答案', setTo(tg2), readState());
+    pev('pointerdown', mAng(readState()), 80, 31);
+    $('#gobtn').click();
+    ok('拖曳中送出仍判對', $('#note').textContent.indexOf('對了') === 0, $('#note').textContent);
+    pev('pointermove', mAng(readState()) + 60, 80, 31);
+    ok('答對後指針拖不動', readState() === tg2, readState());
+    pev('pointerup', mAng(readState()), 80, 31);
 
-  /* 一直撥對換下一題，直到遇到 12 點半那一題為止 */
-  function seek12(tries){
-    if (tries <= 0){ ok('找得到 12 點半的題目', false); return report(); }
-    if (target() === 30){
-      setTo(6 * 60 + 30);                          /* 分對、時不對，逼出短針提示 */
-      $('[data-act="hint"]').click();
-      var t = $('#note').textContent;
-      /* 不可以是「選比較小的數字」——12 和 1 中間，比較小的是 1 */
-      ok('12 點多的提示講「剛走過 12」', t.indexOf('剛走過 12') > 0, t);
-      ok('提示不講「比較小」', t.indexOf('比較小') < 0, t);
-      return report();
-    }
-    setTo(target());
-    $('#gobtn').click();                           /* 答對 */
-    setTimeout(function(){                         /* 等過連點保護 */
-      $('#gobtn').click();                         /* 下一題 ／ 看結果 */
+    /* 19. 連點保護：按鈕要「看起來就是不能按」，不是默默吞掉點擊 */
+    ok('剛答對時按鈕是停用的', $('#gobtn').disabled === true);
+    $('#gobtn').click();
+    ok('連點的第二下不會換題', target() === tg2, '題目被吃掉了');
+    setTimeout(function(){
+      ok('450ms 之後按鈕回復可按', $('#gobtn').disabled === false);
+      $('#gobtn').click();
+      ok('保護結束後按得動', target() !== tg2 || !$('#done').classList.contains('hide'));
       setTimeout(function(){
-        var again = $('[data-act="again"]');
-        if (again && !$('#done').classList.contains('hide')) again.click();
-        seek12(tries - 1);
-      }, 60);
+        if (!$('#done').classList.contains('hide')) $('[data-act="again"]').click();
+        /* 20-21（非同步）：答對後有連點保護，換題只能用 setTimeout 串 */
+        chip('[data-v="30"]');
+        hintRound(10, function(){
+          chip('[data-v="60"]');
+          hourRound(5, report);
+        });
+      }, 40);
     }, 520);
   }
+
+  /* 從答對狀態前進到下一題 */
+  function advance(cb){
+    setTimeout(function(){
+      $('#gobtn').click();
+      setTimeout(function(){
+        if (!$('#done').classList.contains('hide')) $('[data-act="again"]').click();
+        setTimeout(cb, 20);
+      }, 40);
+    }, 500);
+  }
+
+  /* 20. 短針提示要點名正確的鐘點。
+     不靠隨機抽到 12 點半——每一題都驗，抽到哪個鐘點就驗哪個，不會偶爾誤報。
+     重點是不可以出現「選比較小的數字」：12 和 1 中間，比較小的是 1。 */
+  function hintRound(n, cb){
+    if (n <= 0) return cb();
+    var tg = target(), th = Math.floor(tg / 60), tm = tg % 60, d = (th === 0 ? 12 : th);
+    ok('設成分對時不對', setTo(((th + 3) % 12) * 60 + tm), readState());
+    $('[data-act="hint"]').click();
+    var t = $('#note').textContent;
+    ok('提示點名 ' + d + ' 點',
+       tm === 0 ? t.indexOf('正正指著 ' + d) > 0 : t.indexOf('剛走過 ' + d) > 0, t);
+    ok('提示不講「比較小」', t.indexOf('比較小') < 0, t);
+    setTo(tg); $('#gobtn').click();
+    advance(function(){ hintRound(n - 1, cb); });
+  }
+
+  /* 21. 整點難度要整輪五題都是整點，不是只驗第一題 */
+  function hourRound(n, cb){
+    if (n <= 0) return cb();
+    ok('整點難度的題目是整點', target() % 60 === 0, target());
+    setTo(target()); $('#gobtn').click();
+    advance(function(){ hourRound(n - 1, cb); });
+  }
+
 
   function report(){
     document.title = T_bad.length
