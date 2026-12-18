@@ -98,7 +98,7 @@
     setTimeout(function(){ $('#homebtn').click(); stampAll(done, n + 1); }, 700);
   }
 
-  var STAMPN = 7;
+  var STAMPN = 27;   /* 環島一圈的站數。加站只要改這裡 */
   function opa(el){ return +(el.style.opacity || (el.classList.contains('on') ? 1 : 0)); }
   function sign(){ return $('#sign').textContent; }
   /* 只看 class 和透明度的話，PLACE[id] 拿不到圖、innerHTML 是空的也會過。
@@ -230,10 +230,25 @@
     ok('一張章都沒有的時候要講大鐘是幹嘛的',
        !$('#platnote').classList.contains('hide'));
     ok('一張章都沒有', bookCount() === 0, bookCount());
-    ok('還沒拿到的格子會說去哪裡拿',
-       bookText().indexOf('走完兔子那一趟') >= 0, bookText());
-    ok('基本功的章也在冊子上',
-       bookText().indexOf('在售票口玩完一輪') >= 0, bookText());
+    /* 章冊是環島的路線圖：一開始就看得到整條路線，27 站的站名都在。
+       **藏起來的是時刻，不是站名**——路線圖本來就該看得到前面有什麼。 */
+    openBook();
+    var rows = document.querySelectorAll('#booklist li');
+    ok('路線圖上 27 站都在', rows.length === STAMPN, rows.length);
+    ok('第一站是臺北',
+       rows[0].querySelector('.nm').textContent.indexOf('臺北') >= 0,
+       rows[0].querySelector('.nm').textContent);
+    ok('還沒走到的站也看得到站名',
+       (rows[5].querySelector('.nm').textContent || '').indexOf('車站') >= 0,
+       rows[5].querySelector('.nm').textContent);
+    ok('還沒走到的站不會洩漏時刻',
+       !/點/.test(rows[5].querySelector('.tm').textContent),
+       rows[5].querySelector('.tm').textContent);
+    ok('每一站都有站號', rows[26].querySelector('.no').textContent === '27',
+       rows[26].querySelector('.no').textContent);
+    ok('路線圖畫得出那條線',
+       getComputedStyle($('#booklist'), '::before').content !== 'none');
+    closeBook();
     ok('紀念章台進得去又回得來', !$('#v-home').classList.contains('hide'));
     chip('[data-tog="read"]');                     /* 關回去，下面照原本的流程 */
 
@@ -730,11 +745,11 @@
          ($('#donemsg').textContent || '').indexOf('自己讀出來') < 0, $('#donemsg').textContent);
       var skyEnd = $('#sky').style.getPropertyValue('--sky1');
       ok(lab + '最後一站的天色跟第一站不一樣（白天→夜晚）', skyEnd !== sky0, sky0 + ' → ' + skyEnd);
-      /* 四趟都要發章，小熊這趟發的是追分。
-         第一次是「拿到一張，去蓋下來」，蓋好之後才會講時刻。 */
+      /* 玩完一輪，車就往前一站。發哪一站看進度，不是看玩了哪個遊戲，
+         所以這裡不綁站名，只驗「有發、而且發的是路線上的站」。 */
       var dtx = $('#gotstamp').textContent || '';
-      ok(lab + '走完拿到追分的章', !$('#gotstamp').classList.contains('hide') &&
-         dtx.indexOf('追分車站') >= 0, dtx);
+      ok(lab + '走完就往前一站', !$('#gotstamp').classList.contains('hide') &&
+         /車站/.test(dtx), dtx);
       ok(lab + '結果畫面有交代章要去哪裡蓋',
          dtx.indexOf('紀念章台') >= 0 || dtx.indexOf('8 點') >= 0, dtx);
       $('#homebtn').click();
@@ -844,20 +859,13 @@
          $('#doneh').textContent);
       ok(lab + '開著顯示讀數不算自己算出來的',
          ($('#donemsg').textContent || '').indexOf('自己') < 0, $('#donemsg').textContent);
-      /* 走完有章的那幾趟要蓋到章，而且結果畫面要講清楚章在哪個時刻 */
-      /* 四趟旅程各發一枚章。每一趟都要發，不然收集只帶得動其中幾關。 */
-      var WANT = {station:['菁桐車站', '6 點 40 分'], quest:['集集車站', '3 點 15 分'],
-                  market:['十分車站', '7 點 10 分']};
-      if (WANT[key]){
-        var want = WANT[key][0];
-        var tx = $('#gotstamp').textContent || '';
-        ok(lab + '走完蓋到一枚章', !$('#gotstamp').classList.contains('hide') &&
-           tx.indexOf(want) >= 0, tx);
-        /* 不管是第一次蓋到還是本來就有，都要講章上的時刻——
-           那是回大廳撥大鐘的鑰匙，不講的話小孩不知道要撥去哪裡。 */
-        ok(lab + '結果畫面有交代這張章怎麼辦',
-           tx.indexOf('紀念章台') >= 0 || tx.indexOf(WANT[key][1]) >= 0, tx);
-      }
+      /* 每一趟走完車都要往前一站。不綁站名——發哪一站看的是整體進度，
+         不是玩了哪個遊戲。要驗的是「有往前」和「有交代章要去哪裡蓋」。 */
+      var tx = $('#gotstamp').textContent || '';
+      ok(lab + '走完車就往前一站', !$('#gotstamp').classList.contains('hide') &&
+         /車站/.test(tx), tx);
+      ok(lab + '結果畫面有交代這張章怎麼辦',
+         tx.indexOf('紀念章台') >= 0 || /點/.test(tx), tx);
       $('#homebtn').click();
       /* 回首頁的天色由大廳的大鐘決定：鐘停在某張章的時刻就是那一站的天色，
          不然回到奶油底。不可以是剛剛那一趟留下來的。 */
@@ -988,8 +996,8 @@
     n = n || 0;
     if (!$('#v-done').classList.contains('hide') || n > 12){
       ok('時刻表玩得完一輪', !$('#v-done').classList.contains('hide'), '卡在 ' + viewNow());
-      ok('時刻表玩完會拿到多良的章',
-         ($('#gotstamp').textContent || '').indexOf('多良車站') >= 0, $('#gotstamp').textContent);
+      ok('時刻表玩完車也會往前一站',
+         /車站/.test($('#gotstamp').textContent || ''), $('#gotstamp').textContent);
       return after();
     }
     if (n === 0){ $('#homebtn').click(); chip('[data-v="5"]'); $('[data-go="read"]').click(); }
@@ -1023,8 +1031,8 @@
     setTimeout(function(){
       ok('置物櫃玩得完一輪', !$('#v-done').classList.contains('hide'),
          '卡在 ' + viewNow());
-      ok('置物櫃玩完會拿到冬山的章',
-         ($('#gotstamp').textContent || '').indexOf('冬山車站') >= 0, $('#gotstamp').textContent);
+      ok('置物櫃玩完車也會往前一站',
+         /車站/.test($('#gotstamp').textContent || ''), $('#gotstamp').textContent);
       after();
     }, 900);
   }
@@ -1063,80 +1071,119 @@
     }, 700);
   }
 
+  /* 從章冊讀出「實際蓋到的站 + 它的鐘面位置」。
+     下面的斷言一律吃這份資料，不寫死站名和時刻——之後加站、改時刻，
+     測試不用跟著改，而且照樣抓得到錯。 */
+  function stamped(){
+    openBook();
+    var out = [];
+    [].forEach.call(document.querySelectorAll('#booklist li:not(.off):not(.pend)'),
+      function(li){
+        var nm = (li.querySelector('.nm').textContent || '').trim();
+        var m = /(\d+)\s*點(?:\s*(\d+)\s*分)?/.exec(li.querySelector('.tm').textContent || '');
+        if (m) out.push({ n: nm, d: (+m[1] % 12) * 60 + (+(m[2] || 0)) });
+      });
+    closeBook();
+    return out;
+  }
+  function wrapd(x){ return ((x % 720) + 720) % 720; }
+  function apart(a, b){ var d = Math.abs(a - b); return Math.min(d, 720 - d); }
+
   function homeTests2(){
     ok('蓋完之後沒有人還在等', !$('#booklist .pend'), '還有沒蓋的');
-    /* 先用**整點**難度測。大廳的大鐘如果跟著題目的難度走，長針只停得到 :00，
-       6:40 永遠撥不到——章拿到了、結果畫面也叫他回月台，他照做卻什麼都沒有。
-       這一條是整個獎勵會不會打不開的關鍵，要在最難的設定下驗。 */
-    chip('[data-v="60"]');
-    ok('整點難度下，大廳的大鐘照樣撥得到 6:40', setTo(400), readState());
-    ok('整點難度下，風景照樣開得出來', winOn() && sign() === '菁桐車站', sign());
-    chip('[data-v="30"]');
-    ok('半點難度下，大廳的大鐘照樣撥得到 3:15', setTo(195), readState());
-    ok('半點難度下，風景照樣開得出來', winOn() && sign() === '集集車站', sign());
-    chip('[data-v="1"]');
-    /* 先讀首頁入口，再走進章台。順序反過來的話，章台重畫會把
-       「首頁入口沒即時更新」這個 bug 蓋掉。 */
-    ok('首頁的紀念章台就會報蓋到幾個',
-       ($('#bookn').textContent || '').indexOf('7 / 7') >= 0, $('#bookn').textContent);
-    ok('七枚章都蓋到了', bookCount() === 7, bookCount());
-    var bt = bookText();
-    /* 四趟旅程 + 三個基本功，各一枚 */
-    var WHEN = ['早上 6 點 40 分', '早上 8 點', '早上 9 點 30 分', '早上 11 點 5 分',
-                '下午 3 點 15 分', '下午 4 點 50 分', '晚上 7 點 10 分'];
-    var lack = '';
-    for (var wi = 0; wi < WHEN.length; wi++) if (bt.indexOf(WHEN[wi]) < 0) lack += WHEN[wi] + ' ';
-    ok('七枚章上都印著時刻（那就是鑰匙）', !lack, lack + '｜' + bt);
-    /* 鐘面上兩枚章靠太近的話，兩個 ±5 分的範圍會疊在一起，
-       撥到中間會在兩個站之間跳。設計上要求至少差 12 分。 */
-    var dials = [], mm, re = /(早上|中午|下午|晚上|半夜|清晨)\s*(\d+)\s*點(?:\s*(\d+)\s*分)?/g;
-    while ((mm = re.exec(bt))) dials.push((+mm[2] % 12) * 60 + (+(mm[3] || 0)));
-    ok('章冊讀得出七個鐘面位置', dials.length === 7, dials.join(','));
+    var SS = stamped(), oi, a1, b1;
+    ok('蓋到的站夠多，下面才測得出東西', SS.length >= 5, SS.length);
+    ok('首頁的紀念章台會報蓋到幾站',
+       ($('#bookn').textContent || '').indexOf(SS.length + ' / ' + STAMPN) >= 0,
+       $('#bookn').textContent + '（實際 ' + SS.length + '）');
+    ok('蓋到的每一站都印著時刻（那就是鑰匙）',
+       SS.length && SS.every(function(x){ return x.d >= 0 && x.d < 720; }),
+       SS.map(function(x){ return x.n + '=' + x.d; }).join(' '));
+
+    /* 鐘面上兩枚章靠太近的話，兩個 ±5 分的範圍會疊在一起，撥到中間會在
+       兩站之間跳。設計上要求至少差 12 分。**整條路線都要驗，不只蓋到的那些** */
+    var all = [];
+    openBook();
+    [].forEach.call(document.querySelectorAll('#booklist li'), function(li){
+      all.push((li.querySelector('.nm').textContent || '').trim());
+    });
+    closeBook();
+    ok('路線圖上每一站的名字都不重複',
+       all.length === STAMPN && (function(){
+         var seen = {}, i;
+         for (i = 0; i < all.length; i++){ if (seen[all[i]]) return false; seen[all[i]] = 1; }
+         return true;
+       })(), all.length + ' 站');
     var tooNear = '';
-    for (var a1 = 0; a1 < dials.length; a1++)
-      for (var b1 = a1 + 1; b1 < dials.length; b1++){
-        var dd = Math.abs(dials[a1] - dials[b1]);
-        dd = Math.min(dd, 720 - dd);
-        if (dd < 12) tooNear += dials[a1] + '↔' + dials[b1] + ' ';
-      }
+    for (a1 = 0; a1 < SS.length; a1++)
+      for (b1 = a1 + 1; b1 < SS.length; b1++)
+        if (apart(SS[a1].d, SS[b1].d) < 12)
+          tooNear += SS[a1].n + '↔' + SS[b1].n + '(' + apart(SS[a1].d, SS[b1].d) + ') ';
     ok('沒有兩枚章在鐘面上疊在一起', !tooNear, tooNear);
 
-    ok('撥到 6:40', setTo(400), readState());
-    ok('撥準了，風景出現', winOn());
-    ok('撥準了，站名牌換成菁桐車站', sign() === '菁桐車站', sign());
+    /* 大廳的大鐘不可以跟著題目的難度走。跟著走的話長針只停得到 :00，
+       分針落在 :20 的站永遠撥不到——章拿到了、結果畫面也叫他回大廳，
+       他照做卻什麼都沒有。挑一個分針不在整點也不在半點的站來驗。 */
+    var odd = SS.filter(function(x){ return x.d % 30 !== 0; })[0];
+    ok('路線上找得到分針不在整點半點的站（不然這條測不到東西）', !!odd,
+       SS.map(function(x){ return x.d; }).join(','));
+    odd = odd || SS[0];
+    chip('[data-v="60"]');
+    ok('整點難度下，大廳的大鐘照樣撥得到 ' + odd.n, setTo(odd.d), readState());
+    ok('整點難度下，風景照樣開得出來', winOn() && sign() === odd.n, sign());
+    chip('[data-v="30"]');
+    ok('半點難度下，大廳的大鐘照樣撥得到 ' + odd.n, setTo(odd.d), readState());
+    ok('半點難度下，風景照樣開得出來', winOn() && sign() === odd.n, sign());
+    chip('[data-v="1"]');
+
     ok('撥準了，風景是完全顯現的', opa($('#place')) > 0.95, opa($('#place')));
 
     /* 差幾分鐘就淡淡浮出來，撥準了才完全顯現——這是逼他去微調分針的那一下 */
-    ok('撥到 6:36', setTo(396), readState());
-    ok('差 4 分，風景淡淡的', winOn() && opa($('#place')) < 0.9,
-       opa($('#place')));
+    ok('撥到差 4 分的地方', setTo(wrapd(odd.d - 4)), readState());
+    ok('差 4 分，風景淡淡的', winOn() && opa($('#place')) < 0.9, opa($('#place')));
     ok('差 4 分，站名牌還沒換', sign() === '大廳', sign());
     /* 人在站房裡面，天上不該有一顆太陽飄著 */
     ok('首頁看不到太陽', +($('#orb').style.opacity || 1) === 0, $('#orb').style.opacity);
 
     /* 邊界：差 5 分還看得到一點，差 6 分就什麼都沒有 */
-    ok('撥到 6:45', setTo(405), readState());
+    ok('撥到差 5 分的地方', setTo(wrapd(odd.d + 5)), readState());
     ok('差 5 分還有一點影子', winOn(), opa($('#place')));
-    ok('撥到 6:46', setTo(406), readState());
+    ok('撥到差 6 分的地方', setTo(wrapd(odd.d + 6)), readState());
     ok('差 6 分就完全沒反應', !winOn(), opa($('#place')));
-    ok('撥到 6:30', setTo(390), readState());
+    ok('撥到差 10 分的地方', setTo(wrapd(odd.d - 10)), readState());
     ok('差 10 分，完全沒反應', !winOn(), opa($('#place')));
 
-    /* 七枚章都要撥得開，不是只驗其中幾枚 */
-    var OPEN = [[480, '追分車站'], [195, '集集車站'], [430, '十分車站'], [400, '菁桐車站'],
-                [570, '保安車站'], [665, '冬山車站'], [290, '多良車站']];
-    for (var oi = 0; oi < OPEN.length; oi++){
-      ok('撥到 ' + OPEN[oi][0], setTo(OPEN[oi][0]), readState());
-      ok(OPEN[oi][1] + '撥得開', winOn() && sign() === OPEN[oi][1], sign());
-      ok(OPEN[oi][1] + '開著的時候天色不是奶油底', !skyIsCream(),
+    /* 蓋到的每一站都要撥得開，不是只驗其中幾枚 */
+    for (oi = 0; oi < SS.length; oi++){
+      ok('撥到 ' + SS[oi].n + ' 的時刻', setTo(SS[oi].d), readState());
+      ok(SS[oi].n + '撥得開', winOn() && sign() === SS[oi].n, sign());
+      ok(SS[oi].n + '開著的時候天色不是奶油底', !skyIsCream(),
          $('#sky').style.getPropertyValue('--sky1'));
     }
 
-    /* 十分（430）和菁桐（400）只差 30 分，中間那一段要兩邊都不理 */
-    ok('撥到 7:00', setTo(420), readState());
+    /* 相鄰兩站中間的那一段要兩邊都不理。挑鐘面上靠最近的一對來驗，
+       那一對過了，其他更遠的自然過。 */
+    var near = null;
+    for (a1 = 0; a1 < SS.length; a1++)
+      for (b1 = a1 + 1; b1 < SS.length; b1++)
+        if (!near || apart(SS[a1].d, SS[b1].d) < near.gap)
+          near = {a: SS[a1], b: SS[b1], gap: apart(SS[a1].d, SS[b1].d)};
+    var mid = wrapd(near.a.d + (wrapd(near.b.d - near.a.d) > 360
+      ? -Math.round(wrapd(near.a.d - near.b.d) / 2)
+      :  Math.round(wrapd(near.b.d - near.a.d) / 2)));
+    ok('撥到最近的兩站中間（' + near.a.n + ' 和 ' + near.b.n + ' 差 ' + near.gap + ' 分）',
+       setTo(mid), readState());
     ok('兩枚章中間的那一段沒反應', !winOn() && sign() === '大廳', sign());
 
-    ok('撥到 9:00', setTo(540), readState());
+    /* 找一個離所有章都很遠的時刻。寫死 9:00 的話，哪天有站排到那裡就白測了。 */
+    var free = -1, cand, okk;
+    for (cand = 0; cand < 720 && free < 0; cand++){
+      okk = true;
+      for (oi = 0; oi < SS.length; oi++) if (apart(cand, SS[oi].d) < 20) okk = false;
+      if (okk) free = cand;
+    }
+    ok('找得到一個沒有章的時刻', free >= 0, free);
+    ok('撥到沒有章的時刻', setTo(free), readState());
     ok('沒有章的時刻一樣沒反應', !winOn() && sign() === '大廳', sign());
     ok('沒有章的時刻，天色回到奶油底', skyIsCream(),
        $('#sky').style.getPropertyValue('--sky1'));
@@ -1144,6 +1191,9 @@
     /* 進遊戲要把風景收起來，不然會跟題目的鐘面打架。
        要在風景**開著**的時候進去才測得到，撥到沒風景的時刻再進去是白測的。 */
     ok('撥回 6:40', setTo(400), readState());
+    /* 要在風景**開著**的時候進去才測得到，撥到沒風景的時刻再進去是白測的。
+       上一段把鐘留在「沒有章的時刻」，這裡要先撥回某一站。 */
+    ok('撥回有章的時刻', setTo(odd.d), readState());
     ok('進遊戲之前風景是開著的', winOn());
     $('[data-go="set"]').click();
     ok('進遊戲風景收起來', !$('#place').classList.contains('on'));
@@ -1151,12 +1201,12 @@
        $('#sky').style.opacity);
     ok('進遊戲大廳的圖跟著收起來', $('#v-home').classList.contains('hide'));
     $('#homebtn').click();
-    ok('回首頁鐘停在剛剛的位置', readState() === 400, readState());
+    ok('回首頁鐘停在剛剛的位置', readState() === odd.d, readState() + '／' + odd.d);
     ok('回首頁風景跟著回來', winOn());
     ok('回首頁大廳的圖回來了', !$('#v-home').classList.contains('hide') &&
        !!$('#v-home .hallbg'));
 
-    ok('撥到 9:00', setTo(540), readState());
+    ok('撥回沒有章的時刻', setTo(free), readState());
 
 
     /* 同一個 origin 底下還有另一個遊戲的存檔。只能有我們自己的 key。 */

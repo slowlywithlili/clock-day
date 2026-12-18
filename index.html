@@ -176,7 +176,14 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
 }
 /* 一欄。兩欄的話「早上 6 點 40 分」會折成兩行，
    章上的時刻是這整個機關的鑰匙，不能讓它看起來像是斷掉的。 */
-.booklist{list-style:none;padding:0;margin:0;display:grid;gap:11px}
+/* 一條貫穿到底的線，讓 27 列讀起來是一條路線，不是一疊卡片。
+   線的 x 要對準章的圓心：li 左內距 14 + 章寬 54 的一半 = 41。 */
+.booklist{list-style:none;padding:0;margin:0;display:grid;gap:11px;position:relative}
+.booklist::before{content:"";position:absolute;left:41px;top:22px;bottom:22px;width:3px;
+  margin-left:-1.5px;background:var(--track);border-radius:2px;z-index:0}
+.booklist li{position:relative;z-index:1}
+.booklist .no{margin-left:auto;flex:none;font-family:var(--num);font-size:15px;
+  color:var(--muted-s);min-width:22px;text-align:right}
 .booklist li{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:20px;
   background:var(--surface);border:1.5px solid var(--hair);text-align:left}
 .booklist li.off{background:none;border-style:dashed;border-color:var(--edge)}
@@ -673,26 +680,68 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
      十分 19:10  晚上要換算成鐘面 7:10
    鐘面上的位置要彼此隔開（目前最近的一對差 30 分），
    不然兩個 ±5 分的範圍會疊在一起，撥到中間會跳來跳去。 */
-var STAMP = {
-  jingtong: {n:'菁桐車站', abs: 400, from:'走完兔子那一趟'},      /* 06:40 */
-  zhuifen:  {n:'追分車站', abs: 480, from:'走完小熊那一趟'},      /* 08:00 */
-  baoan:    {n:'保安車站', abs: 570, from:'在售票口玩完一輪'},    /* 09:30 */
-  dongshan: {n:'冬山車站', abs: 665, from:'在置物櫃玩完一輪'},    /* 11:05 */
-  jiji:     {n:'集集車站', abs: 915, from:'走完小狐狸那一趟'},    /* 15:15 */
-  duoliang: {n:'多良車站', abs:1010, from:'在時刻表玩完一輪'},    /* 16:50 */
-  shifen:   {n:'十分車站', abs:1150, from:'走完貓頭鷹那一趟'}     /* 19:10 */
-};
-/* 照一天的順序排，章冊讀起來就是從早到晚 */
-var STAMPS = ['jingtong', 'zhuifen', 'baoan', 'dongshan', 'jiji', 'duoliang', 'shifen'];
-/* 三個基本功也各配一站。玩再多次卻什麼都拿不到的話，
-   收集只帶得動四趟旅程，基本功反而沒人去練。 */
-var DRILLSTAMP = {set:'baoan', read:'duoliang', pair:'dongshan'};
+/* ---------- 環島一圈 ----------
+   從臺北出發往南，繞過南迴，從東部回來。**一圈就是一天**：06:20 到 18:00，
+   所以天色會跟著走，貓頭鷹的夜市自然落在最後一段。
+
+   三條規則，加新站的時候都不能破：
+   1. abs 要單調遞增（章冊讀起來就是行程表）。
+   2. **任兩站的鐘面位置（abs % 720）至少差 12 分**。鐘面只有 12 小時，
+      一天 16 小時的話 06:20 和 18:20 會疊在同一個地方。這一圈刻意收在
+      11 小時 40 分，繞不回自己。測試會兩兩檢查，撞車就紅。
+   3. 不要都排在整點。分針才是真正要練的那一根。
+   現在 27 站、最小間距 20 分，鐘面還塞得下大約 33 站。
+
+   land/house 是風景的配方，不是一張一張手畫的圖（見 sceneFor）。
+   七個有手繪特例的站列在 PLACE 裡，會蓋過配方。 */
+var LOOP = [
+  {id:'taipei',    n:'臺北車站', abs: 380, land:'city', house:'high'},
+  {id:'banqiao',   n:'板橋車站', abs: 410, land:'city', house:'high'},
+  {id:'taoyuan',   n:'桃園車站', abs: 435, land:'city', house:'conc', trim:'crate'},
+  {id:'hsinchu',   n:'新竹車站', abs: 465, land:'city', house:'old', trim:'tree'},
+  {id:'zhunan',    n:'竹南車站', abs: 490, land:'hill', house:'conc', trim:'tree'},
+  {id:'miaoli',    n:'苗栗車站', abs: 515, land:'hill', house:'conc', trim:'light'},
+  {id:'sanyi',     n:'三義車站', abs: 545, land:'mount',house:'wood', trim:'tree'},
+  {id:'taichung',  n:'臺中車站', abs: 570, land:'city', house:'high'},
+  {id:'chenggong', n:'成功車站', abs: 595, land:'field',house:'conc', trim:'rice'},
+  {id:'zhuifen',   n:'追分車站', abs: 620, land:'field',house:'wood'},
+  {id:'changhua',  n:'彰化車站', abs: 645, land:'city', house:'conc', trim:'light'},
+  {id:'ershui',    n:'二水車站', abs: 670, land:'field',house:'wood', trim:'rice'},
+  {id:'jiji',      n:'集集車站', abs: 700, land:'mount',house:'wood'},
+  {id:'douliu',    n:'斗六車站', abs: 725, land:'field',house:'conc', trim:'rice'},
+  {id:'chiayi',    n:'嘉義車站', abs: 755, land:'city', house:'old', trim:'palm'},
+  {id:'tainan',    n:'臺南車站', abs: 780, land:'city', house:'old', trim:'palm'},
+  {id:'baoan',     n:'保安車站', abs: 800, land:'field',house:'wood'},
+  {id:'kaohsiung', n:'高雄車站', abs: 830, land:'city', house:'high', trim:'palm'},
+  {id:'pingtung',  n:'屏東車站', abs: 855, land:'field',house:'high', trim:'palm'},
+  {id:'fangliao',  n:'枋寮車站', abs: 885, land:'coast',house:'conc', trim:'palm'},
+  {id:'duoliang',  n:'多良車站', abs: 915, land:'sea',  house:'plat'},
+  {id:'taitung',   n:'臺東車站', abs: 940, land:'field',house:'conc', trim:'palm'},
+  {id:'chihshang', n:'池上車站', abs: 970, land:'field',house:'wood', trim:'rice'},
+  {id:'hualien',   n:'花蓮車站', abs:1000, land:'mount',house:'conc', trim:'tree'},
+  {id:'dongshan',  n:'冬山車站', abs:1030, land:'field',house:'arch'},
+  {id:'shifen',    n:'十分車站', abs:1055, land:'mount',house:'plat'},
+  {id:'jingtong',  n:'菁桐車站', abs:1080, land:'mount',house:'wood'}
+];
+var STAMP = {}, STAMPS = [];
+(function(){
+  for (var i = 0; i < LOOP.length; i++){
+    var st = LOOP[i];
+    st.no = i + 1;
+    STAMP[st.id] = st;
+    STAMPS.push(st.id);
+  }
+})();
 function stampT(id){ return ((STAMP[id].abs % 720) + 720) % 720; }
-function stampOf(){
-  /* 這一局是哪一枚章：旅程看 JOURNEY，基本功看 DRILLSTAMP。 */
-  if (S.story) return JOURNEY[S.story.key] && JOURNEY[S.story.key].stamp;
-  return DRILLSTAMP[S.mode];
+/* 這一局蓋哪一枚：**列車往前一站**。玩什麼都一樣——基本功和旅程都是
+   讓車往前開的方式。按順序走，章冊讀起來才是一趟行程，而不是一堆散章。 */
+function nextStop(){
+  for (var i = 0; i < STAMPS.length; i++){
+    if (!hasStamp(STAMPS[i]) && !isPending(STAMPS[i])) return STAMPS[i];
+  }
+  return null;
 }
+function stampOf(){ return nextStop(); }
 function stampWhen(id){ return dayPart(STAMP[id].abs) + ' ' + words(stampT(id)); }
 
 /* ---------- 存檔 ---------- */
@@ -1399,13 +1448,13 @@ var DAY = [
 
 var JOURNEY = {
   day:     {title:'小熊的一天',     stops: DAY,     unit:'站', vb:'讀',
-            doneh:'一天走完了',     again:'再陪小熊一天', stamp:'zhuifen'},
+            doneh:'一天走完了',     again:'再陪小熊一天'},
   station: {title:'兔子的小火車站', stops: STATION, unit:'站', vb:'算',
-            doneh:'到外婆家了',     again:'再搭一次車', stamp:'jingtong'},
+            doneh:'到外婆家了',     again:'再搭一次車'},
   market:  {title:'貓頭鷹的夜市',   stops: MARKET,  unit:'攤', vb:'算',
-            doneh:'攤子收完了',     again:'再擺一次攤', stamp:'shifen'},
+            doneh:'攤子收完了',     again:'再擺一次攤'},
   quest:   {title:'小狐狸的尋寶圖', stops: QUEST,   unit:'關', vb:'算',
-            doneh:'寶藏拿到了',     again:'再去找一次', stamp:'jiji'}
+            doneh:'寶藏拿到了',     again:'再去找一次'}
 };
 /* 結果的時間表只印 12 小時讀數的話，12 點 30 分下一列接 4 點 10 分，看起來像倒退。
    回顧一天的順序時，上午下午要標出來。 */
@@ -1691,7 +1740,7 @@ function homeTick(){
   /* 差五分鐘就淡淡浮出來，撥準了才完全顯現。這會逼他去微調分針——
      正好是最該練的那一下。 */
   var op = 1 - hit.d * 0.17;
-  if (S.place !== hit.id){ pl.innerHTML = PLACE[hit.id]; S.place = hit.id; }
+  if (S.place !== hit.id){ pl.innerHTML = placeSVG(hit.id); S.place = hit.id; }
   pl.classList.add('on');
   pl.style.opacity = op.toFixed(2);
   sign.textContent = hit.d === 0 ? STAMP[hit.id].n : '大廳';
@@ -1728,30 +1777,33 @@ function stampCount(){
   return n;
 }
 
+/* 章冊就是環島的路線圖：27 站照行程順序排成一直線，走到哪裡一眼看得出來。
+   **還沒走到的站也寫出站名。** 路線圖本來就該看得到前面有什麼——
+   藏起來的是那一站的「時刻」，不是它的名字。 */
 function paintBook(inkId){
   var h = '', i, got = stampCount(), pend = SAVE.pending.length;
   for (i = 0; i < STAMPS.length; i++){
-    var id = STAMPS[i];
+    var id = STAMPS[i], st = STAMP[id], no = '<span class="no">' + st.no + '</span>';
     if (hasStamp(id)){
       h += '<li>' + markSVG(id, true, id === inkId) +
-           '<span><span class="nm">' + STAMP[id].n + '</span>' +
-           '<span class="tm">' + stampWhen(id) + '</span></span></li>';
+           '<span><span class="nm">' + st.n + '</span>' +
+           '<span class="tm">' + stampWhen(id) + '</span></span>' + no + '</li>';
     } else if (isPending(id)){
       /* 拿到了但還沒蓋。整列就是那顆印章，按下去才算數。 */
       h += '<li class="pend"><button class="stampbtn" data-stamp="' + id + '">' +
-           handSVG() + '<span><span class="nm">' + STAMP[id].n + '</span>' +
-           '<span class="tm">按一下，把章蓋下去</span></span></button></li>';
+           handSVG() + '<span><span class="nm">' + st.n + '</span>' +
+           '<span class="tm">按一下，把章蓋下去</span></span>' + no + '</button></li>';
     } else {
       h += '<li class="off">' + markSVG(id, false) +
-           '<span><span class="nm">還沒拿到</span>' +
-           '<span class="tm">' + STAMP[id].from + '</span></span></li>';
+           '<span><span class="nm">' + st.n + '</span>' +
+           '<span class="tm">還沒走到</span></span>' + no + '</li>';
     }
   }
   $('booklist').innerHTML = h;
   $('bookintro').textContent = pend
     ? '有 ' + pend + ' 張章還沒蓋。按下去，大鐘才認得那個時刻。'
     : (got ? '章上印著一個時刻。回大廳把大鐘撥到那個時刻，就看得到那一站。'
-           : '走完一趟，就會在這裡蓋到那一站的章。');
+           : '從臺北出發，繞臺灣一圈。玩完一輪，車就往前一站。');
   /* 首頁那顆按鈕的副標。位子很小，話要短。 */
   $('bookn').textContent = pend ? pend + ' 張要蓋'
                                 : (got ? got + ' / ' + STAMPS.length : '蓋章');
@@ -2266,10 +2318,191 @@ function markSVG(id, on, ink){
     return '<svg class="mark" viewBox="0 0 44 44" aria-hidden="true">' +
       '<circle cx="22" cy="22" r="18" fill="none" stroke="#DED3C0" stroke-width="2" ' +
         'stroke-dasharray="5 5"/></svg>';
+  /* 章框分三種。站房的小圖只有六種，光靠它的話桃園、竹南、苗栗、成功…
+     會蓋出一模一樣的章——真的紀念章每一站都不一樣，蓋起來才有收集的意思。
+     六種小圖 × 三種框 = 十八種長相。 */
+  var ring = (STAMP[id] ? STAMP[id].no : 0) % 3;
+  var frame = ring === 1
+    ? '<circle cx="22" cy="22" r="18" fill="#FBF5E8" stroke="#C98357" stroke-width="2.4"/>' +
+      '<circle cx="22" cy="22" r="14.5" fill="none" stroke="#C98357" stroke-width="1.2"/>'
+    : ring === 2
+    ? '<path d="M22 3 L38 12 V32 L22 41 L6 32 V12 z" fill="#FBF5E8" stroke="#C98357" ' +
+        'stroke-width="2.4" stroke-linejoin="round"/>'
+    : '<circle cx="22" cy="22" r="18" fill="#FBF5E8" stroke="#C98357" stroke-width="2.4"/>';
   return '<svg class="mark' + (ink ? ' ink' : '') + '" viewBox="0 0 44 44" aria-hidden="true">' +
-    '<circle cx="22" cy="22" r="18" fill="#FBF5E8" stroke="#C98357" stroke-width="2.4"/>' +
+    frame +
     '<g fill="none" stroke="#C98357" stroke-width="1.9" stroke-linecap="round">' +
-    (MARK[id] || '') + '</g></svg>';
+    (MARK[id] || markFor(id)) + '</g></svg>';
+}
+
+/* ----- 風景的配方 -----
+   手刻 27 張風景是行不通的：平均一張 1,750 字元，而且之後每加一站就要再畫一張。
+   改成「地形 × 站房」組出來，每站只要在 LOOP 裡寫 land 和 house 兩個字。
+   **加第 28 站＝加一行**，不是畫一張圖。
+   畫得特別好、或是那一站真的長得很特別的，就在 PLACE 裡寫一張特例蓋過去。 */
+var LAND = {
+  mount:
+    '<path d="M0 108 L60 58 L108 96 L162 50 L220 102 L272 70 L334 108 L400 76 V220 H0 z" ' +
+      'fill="#CBD8DC" opacity=".55"/>' +
+    '<path d="M0 142 L54 104 L114 138 L178 98 L242 140 L304 112 L364 146 L400 128 V220 H0 z" ' +
+      'fill="#BCCFC0" opacity=".65"/>' +
+    '<path d="M0 172 L72 146 L144 170 L222 144 L302 172 L400 152 V220 H0 z" ' +
+      'fill="#A9C298" opacity=".7"/>',
+  hill:
+    '<path d="M0 152 q62 -48 132 -12 q72 38 142 -6 q68 -42 126 4 V220 H0 z" ' +
+      'fill="#C6D5D8" opacity=".5"/>' +
+    '<path d="M0 178 q80 -42 166 -8 q86 36 162 -10 q38 -20 72 -2 V220 H0 z" ' +
+      'fill="#AEC49C" opacity=".62"/>',
+  field:
+    '<path d="M0 146 h400 V220 H0 z" fill="#D4E0D2" opacity=".5"/>' +
+    '<g fill="#B9CCA6" opacity=".55">' +
+      '<ellipse cx="38" cy="142" rx="20" ry="13"/><ellipse cx="358" cy="140" rx="22" ry="14"/>' +
+    '</g>' +
+    '<path d="M0 166 h400 V220 H0 z" fill="#BFD4AE" opacity=".6"/>' +
+    '<g stroke="#A5BD8C" stroke-width="2" opacity=".5" fill="none">' +
+      '<path d="M0 174 h400 M0 183 h400 M0 192 h400"/></g>',
+  city:
+    '<g fill="#D3D8DC" opacity=".5">' +
+      '<rect x="4" y="88" width="46" height="110"/><rect x="56" y="116" width="36" height="82"/>' +
+      '<rect x="306" y="98" width="44" height="100"/><rect x="354" y="124" width="44" height="74"/>' +
+    '</g>' +
+    '<g fill="#F1F3F4" opacity=".6">' +
+      '<rect x="14" y="100" width="9" height="11"/><rect x="31" y="100" width="9" height="11"/>' +
+      '<rect x="14" y="122" width="9" height="11"/><rect x="31" y="122" width="9" height="11"/>' +
+      '<rect x="316" y="110" width="9" height="11"/><rect x="333" y="110" width="9" height="11"/>' +
+      '<rect x="316" y="132" width="9" height="11"/><rect x="333" y="132" width="9" height="11"/>' +
+    '</g>',
+  sea:
+    '<path d="M0 124 h400 V220 H0 z" fill="#BDD6E6" opacity=".55"/>' +
+    '<g stroke="#9FC0D6" stroke-width="2.4" fill="none" opacity=".55">' +
+      '<path d="M16 144 q16 -7 32 0 M78 158 q16 -7 32 0 M244 150 q16 -7 32 0 M322 166 q16 -7 32 0"/>' +
+    '</g>' +
+    '<path d="M0 178 h400 V220 H0 z" fill="#D8CCB4" opacity=".55"/>',
+  coast:
+    '<path d="M0 128 h400 V220 H0 z" fill="#C3D9E6" opacity=".5"/>' +
+    '<path d="M254 128 L302 88 L350 120 L400 98 V220 H254 z" fill="#B6C6B2" opacity=".58"/>' +
+    '<g stroke="#A4C2D6" stroke-width="2.2" fill="none" opacity=".5">' +
+      '<path d="M20 152 q15 -6 30 0 M86 164 q15 -6 30 0 M160 154 q15 -6 30 0"/></g>' +
+    '<path d="M0 180 h400 V220 H0 z" fill="#D8CCB4" opacity=".5"/>'
+};
+var HOUSE = {
+  wood:
+    '<path d="M104 150 L200 116 L296 150 z" fill="#7E6A55" stroke="#60513F" stroke-width="2" ' +
+      'stroke-linejoin="round"/>' +
+    '<rect x="118" y="148" width="164" height="48" fill="#FBF5E8" stroke="#B9A98F" stroke-width="2"/>' +
+    '<rect x="134" y="160" width="26" height="22" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+    '<rect x="170" y="160" width="26" height="22" fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6"/>' +
+    '<rect x="212" y="158" width="30" height="38" rx="2" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>',
+  conc:
+    '<path d="M104 128 h192 v-12 H104 z" fill="#D8C9AE" stroke="#BFAF95" stroke-width="2"/>' +
+    '<rect x="112" y="128" width="176" height="68" fill="#F4EDE0" stroke="#BFAF95" stroke-width="2"/>' +
+    '<g fill="#BDD6E6" stroke="#8FAEC2" stroke-width="1.6">' +
+      '<rect x="126" y="142" width="24" height="20"/><rect x="160" y="142" width="24" height="20"/>' +
+      '<rect x="194" y="142" width="24" height="20"/><rect x="228" y="142" width="24" height="20"/>' +
+    '</g>' +
+    '<rect x="178" y="166" width="44" height="30" rx="2" fill="#E0D4C2" stroke="#BFAF95" stroke-width="1.6"/>',
+  old:
+    '<path d="M100 114 h200 v-12 H100 z" fill="#C8A98C" stroke="#A8886B" stroke-width="2"/>' +
+    '<rect x="108" y="114" width="184" height="82" fill="#EFDCCB" stroke="#C09B7E" stroke-width="2"/>' +
+    '<g fill="#BDD6E6" stroke="#9A7E66" stroke-width="1.6">' +
+      '<path d="M126 182 v-22 a11 11 0 0 1 22 0 v22 z"/>' +
+      '<path d="M252 182 v-22 a11 11 0 0 1 22 0 v22 z"/>' +
+    '</g>' +
+    '<path d="M174 196 v-30 a26 26 0 0 1 52 0 v30 z" fill="#E0D4C2" stroke="#A8886B" stroke-width="1.8"/>' +
+    '<circle cx="200" cy="136" r="13" fill="#FFFDF5" stroke="#A8886B" stroke-width="2.2"/>' +
+    '<path d="M200 136 v-7 M200 136 l5 3" stroke="#60513F" stroke-width="2" fill="none" ' +
+      'stroke-linecap="round"/>',
+  high:
+    '<g fill="#D8CDB8" stroke="#C3B49A" stroke-width="2">' +
+      '<rect x="58" y="146" width="28" height="50"/><rect x="186" y="146" width="28" height="50"/>' +
+      '<rect x="314" y="146" width="28" height="50"/></g>' +
+    '<path d="M0 124 h400 v24 H0 z" fill="#E6DCCA" stroke="#C3B49A" stroke-width="2"/>' +
+    '<g fill="#C6B9A0">' +
+      '<rect x="132" y="98" width="52" height="24" rx="7"/>' +
+      '<rect x="188" y="98" width="52" height="24" rx="7"/></g>' +
+    '<g fill="#F3ECDC">' +
+      '<rect x="140" y="104" width="12" height="9" rx="2"/><rect x="158" y="104" width="12" height="9" rx="2"/>' +
+      '<rect x="196" y="104" width="12" height="9" rx="2"/><rect x="214" y="104" width="12" height="9" rx="2"/></g>',
+  plat:
+    '<path d="M74 138 h252 v11 H74 z" fill="#8A7660"/>' +
+    '<g stroke="#8A7660" stroke-width="5" stroke-linecap="round">' +
+      '<path d="M92 149 v47 M200 149 v47 M308 149 v47"/></g>' +
+    '<rect x="150" y="172" width="100" height="9" rx="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.6"/>' +
+    '<circle cx="200" cy="160" r="10" fill="#FFFDF5" stroke="#8A7660" stroke-width="2.2"/>' +
+    '<path d="M200 160 v-5 M200 160 l4 3" stroke="#60513F" stroke-width="2" fill="none" ' +
+      'stroke-linecap="round"/>',
+  arch:
+    '<path d="M104 196 v-28 a96 50 0 0 1 192 0 v28 z" fill="#F2E7D6" stroke="#C3AE8E" stroke-width="2"/>' +
+    '<g stroke="#D9C8A9" stroke-width="2" fill="none">' +
+      '<path d="M140 196 v-34 M200 196 v-42 M260 196 v-34"/></g>' +
+    '<rect x="176" y="168" width="48" height="28" rx="2" fill="#E0D4C2" stroke="#C3AE8E" stroke-width="1.6"/>'
+};
+/* 鐵軌。每張都一樣，畫在最後，站房就像站在軌道邊。 */
+var RAIL =
+  '<path d="M0 196 h400 v24 H0 z" fill="#E6DCC8"/>' +
+  '<g stroke="#D5C7AC" stroke-width="3">' +
+    '<path d="M18 200 v16 M62 200 v16 M106 200 v16 M150 200 v16 M194 200 v16 ' +
+             'M238 200 v16 M282 200 v16 M326 200 v16 M370 200 v16"/></g>' +
+  '<g stroke="#C6B59A" stroke-width="2.6">' +
+    '<path d="M0 203 h400 M0 213 h400"/></g>';
+/* 第三個欄位：點綴。只有地形和站房的話，中部那幾站會長得一模一樣。
+   一律放在 x<100 或 x>300，站房（104–296）前面不能擋。 */
+var TRIM = {
+  rice:
+    '<g stroke="#9DB884" stroke-width="2" stroke-linecap="round" fill="none">' +
+      '<path d="M14 196 v-18 M22 196 v-22 M30 196 v-16 M38 196 v-20 M46 196 v-15 ' +
+               'M352 196 v-19 M360 196 v-15 M368 196 v-21 M376 196 v-16"/></g>' +
+    '<g fill="#C7D9AC">' +
+      '<circle cx="22" cy="172" r="4"/><circle cx="38" cy="174" r="4"/>' +
+      '<circle cx="368" cy="173" r="4"/></g>',
+  palm:
+    '<path d="M348 196 q-5 -32 2 -58" stroke="#A98F6E" stroke-width="6" fill="none" ' +
+      'stroke-linecap="round"/>' +
+    '<g fill="#AEC89C">' +
+      '<ellipse cx="330" cy="134" rx="24" ry="8" transform="rotate(-18 330 134)"/>' +
+      '<ellipse cx="372" cy="132" rx="24" ry="8" transform="rotate(16 372 132)"/>' +
+      '<ellipse cx="350" cy="124" rx="9" ry="16"/></g>',
+  tree:
+    '<path d="M52 196 v-30" stroke="#A98F6E" stroke-width="6" stroke-linecap="round"/>' +
+    '<circle cx="52" cy="152" r="26" fill="#AEC89C"/>' +
+    '<circle cx="34" cy="164" r="15" fill="#BDD4A8"/>',
+  light:
+    '<path d="M336 196 v-56" stroke="#B9A98F" stroke-width="4" stroke-linecap="round"/>' +
+    '<path d="M336 140 h-16" stroke="#B9A98F" stroke-width="4" stroke-linecap="round"/>' +
+    '<path d="M314 140 l-6 10 h12 z" fill="#FBE6B8" stroke="#C9A961" stroke-width="1.6"/>',
+  crate:
+    '<g fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8">' +
+      '<rect x="28" y="168" width="30" height="28" rx="2"/>' +
+      '<rect x="60" y="178" width="24" height="18" rx="2"/></g>' +
+    '<path d="M28 182 h30" stroke="#B9A98F" stroke-width="1.6"/>'
+};
+function sceneFor(id){
+  var st = STAMP[id];
+  return '<svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">' +
+    (LAND[st.land] || LAND.field) + (HOUSE[st.house] || HOUSE.conc) +
+    (TRIM[st.trim] || '') + RAIL + '</svg>';
+}
+/* 有手繪特例就用特例，沒有就照配方組一張。整份程式一律走這個函式。 */
+function placeSVG(id){ return PLACE[id] || sceneFor(id); }
+
+/* 章上的小圖也照站房的型別給，不用一枚一枚刻 */
+var HMARK = {
+  wood: '<path d="M8 20 L22 12 L36 20" stroke-linejoin="round"/>' +
+        '<path d="M12 20 v14 h20 v-14" /><path d="M18 25 h8 v9 h-8 z" />',
+  conc: '<path d="M9 16 h26 v18 h-26 z" />' +
+        '<path d="M13 21 h5 v5 h-5 z M26 21 h5 v5 h-5 z M19 28 h6 v6 h-6 z" />',
+  old:  '<path d="M9 15 h26 v19 h-26 z" />' +
+        '<path d="M16 34 v-7 a3 3 0 0 1 6 0 v7" /><circle cx="29" cy="21" r="3.4" />',
+  high: '<path d="M6 20 h32 v6 H6 z" />' +
+        '<path d="M12 26 v9 M32 26 v9" /><path d="M16 20 v-6 h12 v6" />',
+  plat: '<path d="M8 17 h28" /><path d="M13 17 v17 M31 17 v17" />' +
+        '<path d="M17 28 h10" /><circle cx="22" cy="22" r="3" />',
+  arch: '<path d="M10 34 v-8 a12 8 0 0 1 24 0 v8" /><path d="M22 34 v-12" />' +
+        '<path d="M7 36 h30" />'
+};
+function markFor(id){
+  var st = STAMP[id];
+  return (HMARK[st.house] || HMARK.conc) + '<path d="M6 38 h32" />';
 }
 
 /* ----- 車站風景 -----
@@ -2585,10 +2818,16 @@ function finish(){
    自動蓋掉的話，「蓋章」就只是一行通知，手上什麼事都沒發生。 */
 function showStamp(){
   var id = stampOf();
-  if (!id) return;
+  if (!id){
+    /* 27 站都蓋完了。不要就這樣沉默，那會像壞掉。 */
+    $('gotstamp').innerHTML = '<span>整座島都繞完了。想再走一次，' +
+      '到紀念章台看看你去過的地方。</span>';
+    $('gotstamp').classList.remove('hide');
+    return;
+  }
   var fresh = earnStamp(id);
   var line;
-  if (fresh)      line = '拿到一張「' + STAMP[id].n + '」的章，去紀念章台蓋下來。';
+  if (fresh)      line = '車往前開到「' + STAMP[id].n + '」了，去紀念章台把章蓋下來。';
   else if (isPending(id)) line = '「' + STAMP[id].n + '」的章還在紀念章台等你蓋下去。';
   else            line = '「' + STAMP[id].n + '」已經蓋好了。回大廳把大鐘撥到 ' +
                          stampWhen(id) + '，就看得到。';

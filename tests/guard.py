@@ -72,6 +72,30 @@ for word in ['mul99', 'mul99-adventure']:
     if word in src:
         bad.append('原始碼裡出現「' + word + '」：這一站不可以提到或碰乘乘熱氣球的存檔')
 
+# 5. 環島路線的時刻表
+#    鐘面只有 720 分，解鎖的感應範圍是 ±5 分，所以**任兩站至少要差 12 分**，
+#    不然兩個範圍會疊在一起，撥到中間會在兩站之間跳。
+#    這一條在原始碼上檢查**整條路線**，不是只檢查玩到的那幾站——
+#    新增一站只要時刻撞到或排錯順序，這裡就會紅，不必等有人玩到那裡。
+ROWS = re.findall(r"\{id:'(\w+)',\s*n:'([^']+)',\s*abs:\s*(\d+)", src)
+if len(ROWS) < 2:
+    bad.append('在 index.html 裡找不到 LOOP 的站表')
+else:
+    prev = -1
+    for sid, name, abs_s in ROWS:
+        a = int(abs_s)
+        if a <= prev:
+            bad.append('%s 的時刻沒有照順序遞增（%d 排在 %d 後面）' % (name, a, prev))
+        prev = a
+    for i in range(len(ROWS)):
+        for j in range(i + 1, len(ROWS)):
+            a, b = int(ROWS[i][2]) % 720, int(ROWS[j][2]) % 720
+            d = min(abs(a - b), 720 - abs(a - b))
+            if d < 12:
+                bad.append('%s 和 %s 在鐘面上只差 %d 分：至少要 12 分，'
+                           '不然兩個 ±5 分的範圍會疊在一起'
+                           % (ROWS[i][1], ROWS[j][1], d))
+
 n = len(calls)
 if bad:
     print('GUARD BAD(' + str(len(bad)) + ')')
@@ -81,3 +105,10 @@ if bad:
 
 print('GUARD OK（' + str(n) + ' 個 localStorage 呼叫，'
       + ('全部帶 ' + PREFIX + ' 前綴' if n else '目前完全沒碰儲存') + '）')
+
+if ROWS:
+    gaps = [min(abs(int(ROWS[i][2]) % 720 - int(ROWS[j][2]) % 720),
+                720 - abs(int(ROWS[i][2]) % 720 - int(ROWS[j][2]) % 720))
+            for i in range(len(ROWS)) for j in range(i + 1, len(ROWS))]
+    print('路線 OK（%d 站，鐘面最小間距 %d 分，還塞得下約 %d 站）'
+          % (len(ROWS), min(gaps), (720 - len(ROWS) * 12) // 12))

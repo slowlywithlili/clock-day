@@ -57,10 +57,16 @@
 
     if (phase === 0){
       /* --- 重新開一次，上一段玩完留下來的東西還在嗎 --- */
-      ok('重新開一次，七枚章都還在', bookCount() === 7, bookCount());
+      /* 第一段測試蓋到幾枚是跟著玩的輪數走的，所以這裡不寫死數量，
+         只驗「上一段留下來的東西，重開之後一枚都沒少」。 */
+      var kept = JSON.parse(raw() || '{}');
+      ok('重新開一次，上一段蓋到的章一枚都沒少',
+         bookCount() === (kept.stamps || []).length && bookCount() >= 5,
+         bookCount() + '／存檔裡 ' + (kept.stamps || []).length);
       ok('重新開一次，章上的時刻也還在',
-         bookText().indexOf('早上 6 點 40 分') >= 0, bookText());
-      ok('重新開一次，大鐘停在上次的位置', dial() === 540, dial());
+         (bookText().match(/點/g) || []).length >= 5, bookText().slice(0, 120));
+      ok('重新開一次，大鐘停在上次的位置', dial() === kept.clock,
+         dial() + '／存檔 ' + kept.clock);
       /* 先塞一個多出來的頂層欄位進去，再撥一下鐘逼它存回去。
          整份收下的話，junk 會一路被抄回存檔裡。
          （原本這條沒先注入 junk，是一條永遠綠的空測試。） */
