@@ -136,6 +136,54 @@
        document.querySelectorAll('#v-home .spots .spot[data-go]').length === 8,
        document.querySelectorAll('#v-home .spots .spot[data-go]').length);
     ok('首頁有畫出來的大廳', !!$('#v-home .hallbg'));
+    /* 窗外的火車 */
+    var tr = document.querySelectorAll('#v-home .hallbg .train');
+    ok('窗外有兩列火車', tr.length === 2, tr.length);
+    ok('火車夾在窗戶的形狀裡，不會跑到牆上',
+       [].every.call(tr, function(g){
+         var c = g.parentNode.getAttribute('clip-path') || '';
+         return c.indexOf('hallwin') >= 0;
+       }), '沒有 clip-path');
+    ok('窗櫺畫在火車上面',
+       (function(){
+         var kids = [].slice.call($('#v-home .hallbg').children);
+         var clip = tr[0].parentNode;
+         var bars = kids.filter(function(k){
+           return k.tagName === 'g' && (k.getAttribute('stroke') === '#D5C8B2');
+         }).pop();
+         return bars && kids.indexOf(bars) > kids.indexOf(clip);
+       })(), '順序不對');
+    ok('兩列火車都在跑', [].every.call(tr, function(g){
+         var n = getComputedStyle(g).animationName;
+         return n && n !== 'none';
+       }), [].map.call(tr, function(g){ return getComputedStyle(g).animationName; }).join('/'));
+    ok('兩列火車的方向和速度不一樣', (function(){
+         var a = getComputedStyle(tr[0]), b = getComputedStyle(tr[1]);
+         return a.animationName !== b.animationName &&
+                a.animationDuration !== b.animationDuration;
+       })());
+    /* 停下來的時候要各停一扇窗。少了這條，關掉動畫兩列都會回到 x=0，
+       疊在左邊那扇窗裡。
+       這條**一定要去讀真正的 CSS**——自己注入一段樣式再去量，量到的是
+       測試自己寫的東西，把 index.html 裡那幾行刪光也照樣會過。 */
+    ok('關掉動畫，兩列火車各停一扇窗', (function(){
+         var want = {}, i, j, sh, rules;
+         for (i = 0; i < document.styleSheets.length; i++){
+           try { rules = document.styleSheets[i].cssRules; } catch (e) { continue; }
+           for (j = 0; j < rules.length; j++){
+             sh = rules[j];
+             if (sh.type !== 4 || sh.conditionText.indexOf('reduced-motion') < 0) continue;
+             for (var k = 0; k < sh.cssRules.length; k++){
+               var r = sh.cssRules[k];
+               if (r.selectorText === '.train.near' || r.selectorText === '.train.far'){
+                 want[r.selectorText] = r.style.transform;
+               }
+             }
+           }
+         }
+         return !!want['.train.near'] && !!want['.train.far'] &&
+                want['.train.near'] !== want['.train.far'];
+       })(), '沒有在 prefers-reduced-motion 裡把兩列分開停');
     ok('大廳的背景不是空的',
        $('#v-home .hallbg').children.length >= 6, $('#v-home .hallbg').children.length);
     /* 排成一張圖，不是排成一條清單：八個地方要落在三列上（3 / 2 / 3）。
