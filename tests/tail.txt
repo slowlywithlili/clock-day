@@ -175,7 +175,14 @@
     ok('八個地方都在那張圖上，不是排成一排清單',
        document.querySelectorAll('#v-home .spots .spot[data-go]').length === 8,
        document.querySelectorAll('#v-home .spots .spot[data-go]').length);
-    ok('首頁有畫出來的大廳', !!$('#v-home .hallbg'));
+    ok('站房鋪滿整個視窗，不是中間一塊', (function(){
+         var h = $('#hall'); if (!h) return false;
+         var r = h.getBoundingClientRect();
+         var cs = getComputedStyle(h);
+         return Math.abs(r.width - innerWidth) < 1 && Math.abs(r.height - innerHeight) < 1 &&
+                cs.position === 'fixed' && cs.pointerEvents === 'none' &&
+                cs.overflow === 'hidden' && parseInt(cs.zIndex, 10) < 0;
+       })(), '站房不是鋪滿的固定層');
 
     /* ---------- 紀念章搬到右上角 ---------- */
     ok('紀念章在置頂列，不在那排車票裡',
@@ -219,75 +226,68 @@
          return n === 8;
        })());
 
-    /* ---------- 窗外的火車 ---------- */
-    var tr = document.querySelectorAll('#v-home .hallbg .train');
-    ok('窗外有三列火車', tr.length === 3, tr.length);
-    ok('窗外三列是三種不同的車', (function(){
-         var seen = {}, n = 0;
-         [].forEach.call(tr, function(g){
-           var h = g.getAttribute('href') || '';
-           if (!seen[h]){ seen[h] = 1; n++; }
+    /* ---------- 全景的站房 ---------- */
+    /* 由上到下四段：大樑、拱廊、牆、地板。要接得起來蓋滿整個高度，
+       中間不能有縫——有縫的話那一條會露出頁面的底色，站房就破了。 */
+    ok('站房由上到下接得起來，中間沒有縫', (function(){
+         var ks = ['.h-beam', '.h-arc', '.h-wall', '.h-floor'], y = 0, bad = '';
+         ks.forEach(function(k){
+           var e = $('#hall ' + k);
+           if (!e) return (bad += k + '不見了 ');
+           var r = e.getBoundingClientRect();
+           if (Math.abs(r.width - innerWidth) >= 1) bad += k + '沒滿版 ';
+           if (Math.abs(r.top - y) > 3) bad += k + '接不上 ';
+           y = r.bottom;
          });
-         return n === 3;
-       })(), [].map.call(tr, function(g){ return g.getAttribute('href'); }).join('/'));
-    ok('火車夾在窗戶的形狀裡，不會跑到牆上',
-       [].every.call(tr, function(g){
-         var c = g.parentNode.getAttribute('clip-path') || '';
-         return c.indexOf('hallwin') >= 0;
-       }), '沒有 clip-path');
-    ok('窗櫺畫在火車上面',
-       (function(){
-         var kids = [].slice.call($('#v-home .hallbg').children);
-         var clip = tr[0].parentNode;
-         var bars = kids.filter(function(k){
-           return k.tagName === 'g' && (k.getAttribute('stroke') === '#D5C8B2');
-         }).pop();
-         return bars && kids.indexOf(bars) > kids.indexOf(clip);
-       })(), '順序不對');
-    ok('三列火車都在跑', [].every.call(tr, function(g){
-         var n = getComputedStyle(g).animationName;
-         return n && n !== 'none';
-       }), [].map.call(tr, function(g){ return getComputedStyle(g).animationName; }).join('/'));
-    ok('三列火車的速度都不一樣，方向也不是全同一邊', (function(){
-         var dur = {}, dir = {}, n = 0, m = 0;
-         [].forEach.call(tr, function(g){
-           var c = getComputedStyle(g);
-           if (!dur[c.animationDuration]){ dur[c.animationDuration] = 1; n++; }
-           if (!dir[c.animationName]){ dir[c.animationName] = 1; m++; }
+         if (Math.abs(y - innerHeight) > 3) bad += '沒到底 ';
+         return !bad;
+       })(), '四段接不起來');
+
+    /* 拱廊是「重複貼的背景」，不是畫死幾扇窗。
+       畫死的話，螢幕一寬右邊就空一大塊——這次改掉的就是那個毛病。
+       週期要對得上：拱頂那層和柱子那層都是 150，錯開就接不起來。 */
+    ok('拱廊是重複貼的，多寬都接得上', (function(){
+         var cs = getComputedStyle($('#hall .h-arc'));
+         var rep0 = (cs.backgroundRepeat || '').split(',')[0].trim();
+         var sz0  = (cs.backgroundSize   || '').split(',')[0].trim();
+         var n = (cs.backgroundImage || '').split('url(').length - 1;
+         return rep0.indexOf('repeat-x') === 0 && sz0.indexOf('150px') === 0 && n >= 1 &&
+                (cs.backgroundImage.match(/gradient/g) || []).length >= 3;
+       })(), getComputedStyle($('#hall .h-arc')).backgroundSize);
+    ok('柱子跟著往下走到地板，牆不會斷成兩截',
+       /gradient/.test(getComputedStyle($('#hall .h-wall')).backgroundImage),
+       '牆是一片空白');
+
+    /* **這一條才是重點**：火車排在哪一層不重要，看不看得到才重要。
+       五列的車身要整個落在拱廊那一段——掉到牆或地板後面就等於沒在跑，
+       而這在截圖上一眼看不出來（背景本來就淡）。 */
+    ok('五列火車都跑在拱廊的洞裡，看得到', (function(){
+         var a = $('#hall .h-arc').getBoundingClientRect(), bad = '';
+         [].forEach.call(document.querySelectorAll('#rails .tr'), function(t, i){
+           var r = t.getBoundingClientRect();
+           if (r.top < a.top - 1 || r.bottom > a.bottom + 1) bad += (i + 1) + ' ';
          });
-         return n === 3 && m >= 2;
-       })());
-    /* 停下來的時候要各停一扇窗。少了這條，關掉動畫兩列都會回到 x=0，
-       疊在左邊那扇窗裡。
-       這條**一定要去讀真正的 CSS**——自己注入一段樣式再去量，量到的是
-       測試自己寫的東西，把 index.html 裡那幾行刪光也照樣會過。 */
-    ok('關掉動畫，窗外的火車各停一處', (function(){
-         var want = {}, i, j, sh, rules;
+         return !bad;
+       })(), '有車被牆擋住了');
+    /* 車身要跟著**視窗高度**縮。車道的位置是百分比，車身如果是固定 px，
+       橫著拿的手機就會有車凸到牆後面。這一條去讀真正的 CSS 規則，
+       不是去量算出來的 px——量 px 的話寫死 40px 也會過。 */
+    ok('車身跟著視窗高度縮，不是寫死的 px', (function(){
+         var n = 0, i, j, rules;
          for (i = 0; i < document.styleSheets.length; i++){
            try { rules = document.styleSheets[i].cssRules; } catch (e) { continue; }
-           for (j = 0; j < rules.length; j++){
-             sh = rules[j];
-             if (sh.type !== 4 || sh.conditionText.indexOf('reduced-motion') < 0) continue;
-             for (var k = 0; k < sh.cssRules.length; k++){
-               var r = sh.cssRules[k];
-               if (r.selectorText === '.train.near' || r.selectorText === '.train.mid' ||
-                   r.selectorText === '.train.far'){
-                 want[r.selectorText] = r.style.transform;
-               }
-             }
-           }
+           for (j = 0; j < rules.length; j++)
+             if (rules[j].type === 1 && /^\.tr[1-5]$/.test(rules[j].selectorText || '') &&
+                 /vh/.test(rules[j].style.height || '')) n++;
          }
-         return !!want['.train.near'] && !!want['.train.mid'] && !!want['.train.far'] &&
-                want['.train.near'] !== want['.train.far'] &&
-                want['.train.mid'] !== want['.train.far'] &&
-                want['.train.near'] !== want['.train.mid'];
-       })(), '沒有在 prefers-reduced-motion 裡把三列分開停');
+         return n === 5;
+       })(), '有車的高度是寫死的 px');
 
     /* 關掉動畫，火車要**真的**停。
-       `.train{animation:none}` 的權重是 (0,1,0)，永遠輸給 `.train.near` 的 (0,2,0)——
-       不管排在哪裡都蓋不掉。所以這一條檢查的是「最後一條設動畫的規則，
-       是不是 reduced-motion 裡那一條」，不是「有沒有寫」。
-       只檢查有沒有寫的話，這個坑踩第四次也照樣綠燈。 */
+       權重和順序兩件事都要對：以前窗外那幾列寫成 `.train{animation:none}`，
+       權重 (0,1,0) 永遠輸給 `.train.near` 的 (0,2,0)，不管排在哪裡都蓋不掉。
+       所以這一條檢查的是「最後一條設動畫的規則，是不是 reduced-motion 裡那一條」，
+       不是「有沒有寫」。只檢查有沒有寫的話，這個坑踩第四次也照樣綠燈。 */
     function lastAnim(sels){
       var order = [], i, j, k, rules, sh;
       for (i = 0; i < document.styleSheets.length; i++){
@@ -308,10 +308,6 @@
       }
       return last && last.red && /none/.test(last.st.animationName || last.st.animation);
     }
-    ok('關掉動畫，窗外的火車真的停得下來（權重和順序都對）',
-       lastAnim(['.train', '.train.near', '.train.mid', '.train.far']),
-       '有火車的動畫排在 reduced-motion 後面，或者權重比它高');
-
     /* ---------- 整個畫面的背景也有火車 ---------- */
     var bg = document.querySelectorAll('#rails .tr');
     ok('背景有五列火車', bg.length === 5, bg.length);
@@ -391,8 +387,13 @@
     ok('關掉動畫，背景的火車真的停得下來（權重和順序都對）',
        lastAnim(['.tr', '.tr1', '.tr2', '.tr3', '.tr4', '.tr5']),
        '有火車的動畫排在 reduced-motion 後面，或者權重比它高');
-    ok('大廳的背景不是空的',
-       $('#v-home .hallbg').children.length >= 6, $('#v-home .hallbg').children.length);
+    ok('大廳的背景不是空的', $('#hall').children.length >= 4, $('#hall').children.length);
+    /* 站房是固定層，不佔版面。寫成 width:100vw 塞進置中的 .wrap 裡，
+       320 寬的機器會被撐出橫向捲軸、整頁右邊被切掉——改版前就是為了這個
+       才把站房縮在中間那一塊。這一條守住「滿版」和「不撐寬」可以並存。 */
+    ok('站房滿版，但沒把頁面撐寬',
+       document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
+       document.documentElement.scrollWidth + ' > ' + document.documentElement.clientWidth);
     /* 排成一張圖，不是排成一條清單：八個地方要落在三列上（3 / 2 / 3）。
        只數個數的話，改成直排也會過。 */
     var rows = {}, order = [];
@@ -968,7 +969,7 @@
          這裡要的是雙向成立：有窗 ⟺ 不是奶油底。 */
       ok(lab + '回首頁天色跟大鐘對得起來', winOn() !== skyIsCream(),
          $('#sky').style.getPropertyValue('--sky1') + '／窗 ' + winOn());
-      ok(lab + '回首頁大廳的圖回來了', !!$('#v-home .hallbg'));
+      ok(lab + '回首頁大廳的圖回來了', !!$('#hall .h-arc'));
       ok(lab + '回首頁情境條收起來', $('#scene').classList.contains('hide'));
       di++;
       return nextDiff();
@@ -1088,7 +1089,7 @@
          這裡要的是雙向成立：有窗 ⟺ 不是奶油底。 */
       ok(lab + '回首頁天色跟大鐘對得起來', winOn() !== skyIsCream(),
          $('#sky').style.getPropertyValue('--sky1') + '／窗 ' + winOn());
-      ok(lab + '回首頁大廳的圖回來了', !!$('#v-home .hallbg'));
+      ok(lab + '回首頁大廳的圖回來了', !!$('#hall .h-arc'));
       ti++;
       return nextTrip();
     }
@@ -1745,7 +1746,7 @@
     ok('回首頁鐘停在剛剛的位置', readState() === odd.d, readState() + '／' + odd.d);
     ok('回首頁風景跟著回來', winOn());
     ok('回首頁大廳的圖回來了', !$('#v-home').classList.contains('hide') &&
-       !!$('#v-home .hallbg'));
+       !!$('#hall .h-arc'));
 
     ok('撥回沒有章的時刻', setTo(free), readState());
 

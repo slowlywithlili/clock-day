@@ -58,19 +58,25 @@
       不然 translateX(100vw) 會把整份文件撐寬，右邊被切掉。 */
 #rails{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
 .tr{position:absolute;left:0;display:block;will-change:transform}
-@keyframes railR{from{transform:translateX(-220px)}to{transform:translateX(100vw)}}
-@keyframes railL{from{transform:translateX(100vw)}to{transform:translateX(-220px)}}
-.tr1{top:7%; width:186px;opacity:.20;animation:railR 82s linear infinite}
-.tr2{top:27%;width:170px;opacity:.26;animation:railL 64s linear infinite;animation-delay:-22s}
-.tr3{top:46%;width:150px;opacity:.18;animation:railR 96s linear infinite;animation-delay:-40s}
-.tr4{top:66%;width:178px;opacity:.24;animation:railL 72s linear infinite;animation-delay:-12s}
-.tr5{top:85%;width:200px;opacity:.28;animation:railR 56s linear infinite;animation-delay:-34s}
+@keyframes railR{from{transform:translateX(-330px)}to{transform:translateX(100vw)}}
+@keyframes railL{from{transform:translateX(100vw)}to{transform:translateX(-330px)}}
+/* 尺寸要用**高度**定，不能用寬度。
+   車道的位置是百分比（跟著視窗高度縮），車身如果是固定 px，橫著拿的手機
+   （視窗才 400 多高）就會有車凸到牆後面，等於沒在跑——而且背景本來就淡，
+   截圖上根本看不出來，是測試量出來的。
+   高度用 vh，寬度留給 viewBox 自己算，比例才不會跑掉。 */
+.tr{height:40px}
+.tr1{top:13.5%;height:clamp(20px,5.0vh,54px);opacity:.22;animation:railR 82s linear infinite}
+.tr2{top:20%;  height:clamp(19px,4.6vh,50px);opacity:.28;animation:railL 64s linear infinite;animation-delay:-22s}
+.tr3{top:26.5%;height:clamp(18px,4.2vh,46px);opacity:.20;animation:railR 96s linear infinite;animation-delay:-40s}
+.tr4{top:33%;  height:clamp(21px,5.2vh,56px);opacity:.26;animation:railL 72s linear infinite;animation-delay:-12s}
+.tr5{top:39.5%;height:clamp(22px,5.6vh,60px);opacity:.30;animation:railR 56s linear infinite;animation-delay:-34s}
 @media (prefers-reduced-motion:reduce){
   /* 背景那五列：只寫 animation:none 的話五列會全部回到 x=0，疊成一坨停在左邊。
      各給一個位置，看起來才像五列停在不同的地方。
      這一段排在 .tr1….tr5 後面，權重一樣（都是 0,1,0），所以蓋得過去。
-     窗外那三列不在這裡——它們的選擇器是 .train.near（0,2,0），
-     要用一樣的權重、排在宣告動畫的那幾行後面才蓋得掉。 */
+     權重和順序兩件事都要對：以前窗外那幾列寫成 .train{animation:none}（0,1,0），
+     輸給 .train.near 的 (0,2,0)，關掉動畫火車照樣在跑。 */
   .tr{animation:none;will-change:auto}
   .tr1{transform:translateX(4vw)}
   .tr2{transform:translateX(46vw)}
@@ -79,6 +85,59 @@
   .tr5{transform:translateX(34vw)}
   #sky,#orb{transition:none}
 }
+
+/* ---------- 全景的站房：鋪滿整個視窗 ----------
+   本來站房是畫在 .wrap 裡的一張圖（最寬 430）。螢幕一寬，它就變成中間
+   那一塊卡片，兩邊空空的，火車只從縫隙漏出來——在桌機上看就是「卡在中間」。
+   改成跟 #sky 一樣的固定層，鋪滿整個視窗，內容浮在上面。
+
+   **不要**用 width:100vw 塞在置中的 .wrap 裡：320 寬的機器會被撐出橫向捲軸
+   （這份檔案為了這件事回頭改過一次）。position:fixed 的層不佔版面，
+   再寬也撐不到文件。
+
+   拱廊是「重複的背景」拼出來的，不是畫死幾扇窗：
+     一層 repeating-linear-gradient 當柱子，從拱廊頂一路到底；
+     一層 200px 寬的 SVG 貼拱頂和柱頭，repeat-x 接過去。
+   兩層同一個 200px 週期，所以多寬的螢幕都接得上，而且不會被拉變形。
+   **柱子之間是透明的**，#rails 那五列火車就從洞裡看出去——
+   不必挖洞（mask-composite 舊 iPad 不支援，整面牆會消失），也不必對位。
+
+   五列車的 top 全部排在 12%～48%，剛好都落在拱廊那一段；
+   再低就被牆和地板擋住，等於白跑。 */
+#hall{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+#hall > *{position:absolute;left:0;right:0}
+/* 天花板的大樑。站名就寫在樑上，所以高度要擺得下置頂那一列。 */
+.h-beam{top:0;height:min(66px,12%);
+  background:
+    repeating-linear-gradient(90deg,transparent 0 72px,#D5C8B2 72px 75px,transparent 75px 150px)
+      left bottom/150px 13px repeat-x,
+    var(--oat);
+  border-bottom:3px solid #C9BBA2}
+/* 一格 150 寬、柱子 24：拱口 126 寬、到窗台約 330 高，大概是寬的 2.5 倍。
+   格子放大到 200 的話，桌機上會變成一整排巨大的空白拱門，
+   火車在裡面像幾粒沙——拱廊是背景，不是主角。 */
+.h-arc{top:min(66px,12%);bottom:52%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='150' height='92'%3E%3Cpath d='M0 0 H150 V76 A63 63 0 0 0 24 76 V92 H0 Z' fill='%23E8DDC9'/%3E%3Cpath d='M22.5 0 V92' stroke='%23D5C8B2' stroke-width='3'/%3E%3Cpath d='M24 76 A63 63 0 0 1 150 76' fill='none' stroke='%23D5C8B2' stroke-width='3'/%3E%3C/svg%3E") left top/150px 92px repeat-x,
+    linear-gradient(#DED3C0,#DED3C0) 0 132px/100% 3px no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 86px,#DED3C0 86px 88px,transparent 88px 150px),
+    repeating-linear-gradient(90deg,#E8DDC9 0 21px,#D5C8B2 21px 24px,transparent 24px 150px)}
+/* 窗台以下的牆。border-top 同時就是整排的窗台。
+   柱子要接著往下走到地板：上面一排柱子、下面一片空白的話，
+   整面牆會斷成兩截，看起來像拱廊浮在半空中。
+   週期跟拱廊一樣是 150，對得齊。 */
+/* 寫成 background-image: 的話整條會被丟掉——background-image 不吃
+   「位置／大小」和 repeat，一個值不合法整個宣告就無效。要用 background 簡寫。 */
+.h-wall{top:48%;bottom:22%;border-top:3px solid #D5C8B2;
+  background:
+    linear-gradient(#EFE6D4,#EFE6D4) 0 100%/100% 10px no-repeat,
+    repeating-linear-gradient(90deg,#F6EFE0 0 21px,#E8DFCC 21px 24px,transparent 24px 150px),
+    #FBF5E8}
+.h-floor{top:78%;bottom:0;border-top:3px solid #D5C8B2;
+  background:
+    linear-gradient(#E3D8C4,#E3D8C4) 0 42%/100% 2px no-repeat,
+    repeating-linear-gradient(90deg,transparent 0 148px,#E3D8C4 148px 150px,transparent 150px 300px),
+    #F2EBDA}
 html,body{height:100%}
 body{
   margin:0;background:var(--bg);color:var(--ink);font-family:var(--zh);font-size:21px;line-height:1.55;
@@ -125,45 +184,15 @@ h1{font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
 /* 站內大廳。首頁就是站房裡面：抬頭是橫梁，兩邊是柱子，腳下是磁磚地。
    全部都很淡——卡片是不透明的，背景只負責在縫隙和邊緣撐出「在室內」的感覺，
    不能跟字搶。只有首頁會出現。 */
-/* ---------- 首頁是一張畫出來的站內大廳 ---------- */
-/* 八個地方各在自己的位置上，不是照順序排成一排清單：
-   後牆是售票口、時刻表、服務台，牆邊是置物櫃和紀念章台，
-   前面一排門是候車室、月台、出口。大鐘掛在中央。
-
+/* ---------- 首頁：大鐘、站名牌和那排車票 ---------- */
+/* 八個地方各在自己的位置上，不是照順序排成一排清單。
    做法是「畫的背景 ＋ 真的按鈕疊上去」，不是整張圖掛 hotspot：
    按鈕要是真的 <button>，才有鍵盤、讀螢幕和 44×44 的觸控面積。
-   背景只負責磚牆、拱窗、桁架、磁磚地這些不互動的東西。 */
-/* 不要用 width:100vw 做滿版。body 是置中的 flex，.wrap 又有 max-width，
-   100vw 的小孩會把整份文件撐寬，結果是**整頁**橫移、右邊被切掉——
-   在 320 寬的機器上連標題和底下的籌碼列都跑掉了。
-   這一塊乖乖待在 .wrap 裡面，當成牆上的一幅畫。 */
-.hallscene{position:relative;width:100%;margin:0 0 10px;padding:0 10px 14px;
-  border-radius:22px;overflow:hidden}
-.hallbg{position:absolute;inset:0;width:100%;height:100%;z-index:0}
-/* 窗外的火車。慢到不會把目光從鐘上拉走——一趟要走半分鐘以上，
-   而且顏色壓得很低，是「餘光瞄到」的程度，不是動畫表演。
-   #v-home 收起來的時候是 display:none，動畫自己就停了，不用管。 */
-@keyframes trainR{from{transform:translateX(-170px)}to{transform:translateX(420px)}}
-@keyframes trainL{from{transform:translateX(420px)}to{transform:translateX(-160px)}}
-.train.near{animation:trainR 34s linear infinite}
-.train.mid{animation:trainL 44s linear infinite;animation-delay:-9s}
-.train.far{animation:trainR 58s linear infinite;animation-delay:-31s}
-/* 這三行一定要排在上面那三行「後面」，而且選擇器要一樣長。
-   寫成 .train{animation:none} 放在檔案開頭的話，權重 (0,1,0) 輸給
-   .train.near 的 (0,2,0)，關掉動畫火車照樣在跑——這個坑這份檔案踩過三次了
-   （蓋章動畫、窗外的火車，還有這一次）。停下來還要各停一處，
-   不然三列會全部回到 x=0，疊在左邊那扇窗裡。 */
-@media (prefers-reduced-motion:reduce){
-  .train.near{animation:none;transform:translateX(14px)}
-  .train.mid{animation:none;transform:translateX(150px)}
-  .train.far{animation:none;transform:translateX(286px)}
-}
-/* 背景用 preserveAspectRatio="none" 拉滿整塊。拱會跟著變形，
-   但它只是牆上的裝飾，變形之後還是看得出是拱窗；
-   用 slice 的話左右兩扇拱窗會被裁掉，那才是真的壞掉。 */
-.hallscene > *:not(.hallbg){position:relative;z-index:1}
-
-.clockwrap{text-align:center;padding-top:10px}
+   站房本身搬到 #hall 那個鋪滿整個視窗的固定層去了，
+   這裡只剩掛鐘、站名牌和那排車票，浮在全景上面。 */
+/* 大鐘吊在大樑下面。站房本身是 #hall 那個鋪滿整個視窗的固定層，
+   大鐘吊在大樑下面。 */
+.clockwrap{text-align:center;padding-top:4px}
 .clockwrap .rod{display:block;width:12px;height:26px;margin:0 auto;
   background:var(--oat);border-left:2px solid var(--edge);border-right:2px solid var(--edge)}
 .clockwrap .case{display:block;width:fit-content;margin:0 auto;
@@ -586,6 +615,14 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
   <svg class="tr tr5" viewBox="0 0 210 44"><use href="#tr-hs" xlink:href="#tr-hs"/></svg>
 </div>
 
+<!-- 全景的站房。鋪滿整個視窗，內容浮在上面。
+     柱子之間是透明的，上面那五列火車就從拱廊的洞裡看出去。 -->
+<div id="hall" aria-hidden="true">
+  <div class="h-beam"></div>
+  <div class="h-arc"></div>
+  <div class="h-wall"></div>
+  <div class="h-floor"></div>
+</div>
 
 <div class="wrap">
   <div class="top">
@@ -605,47 +642,6 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 
   <!-- ============ 首頁 ============ -->
   <div id="v-home">
-    <div class="hallscene">
-      <svg class="hallbg" viewBox="0 0 400 620" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M0 0 h400 v620 H0 z" fill="#FBF5E8"/>
-        <path d="M0 0 h400 v34 H0 z" fill="#E0D4C2"/>
-        <path d="M0 34 h400" stroke="#C9BBA2" stroke-width="3"/>
-        <g stroke="#CFC3AE" stroke-width="3" fill="none">
-          <path d="M34 34 v18 M118 34 v18 M200 34 v26 M282 34 v18 M366 34 v18"/>
-          <path d="M20 52 h120 M260 52 h120"/>
-        </g>
-        <g fill="#EDE3D0" stroke="#D5C8B2" stroke-width="2.6">
-          <path d="M22 196 v-46 a56 56 0 0 1 112 0 v46 z"/>
-          <path d="M266 196 v-46 a56 56 0 0 1 112 0 v46 z"/>
-        </g>
-        <defs>
-          <clipPath id="hallwin">
-            <path d="M22 196 v-46 a56 56 0 0 1 112 0 v46 z"/>
-            <path d="M266 196 v-46 a56 56 0 0 1 112 0 v46 z"/>
-          </clipPath>
-        </defs>
-        <!-- 窗外。三扇…不，兩扇窗共用一個 clip：車從左邊那扇滑出去、
-             消失在牆後面，再從右邊那扇出現，看起來就是同一列車經過整座站房。
-             三條軌道由遠到近，車也由小到大——這三列和背景那一層是同一套車。 -->
-        <g clip-path="url(#hallwin)">
-          <path d="M0 138 h400" stroke="#E6DDCC" stroke-width="2"/>
-          <use class="train far" href="#tr-st" xlink:href="#tr-st" x="0" y="112" width="104" height="28"/>
-          <path d="M0 163 h400" stroke="#E0D6C3" stroke-width="2.2"/>
-          <use class="train mid" href="#tr-tc" xlink:href="#tr-tc" x="0" y="136" width="122" height="27"/>
-          <path d="M0 192 h400" stroke="#D8CDB8" stroke-width="2.6"/>
-          <use class="train near" href="#tr-lo" xlink:href="#tr-lo" x="0" y="158" width="148" height="34"/>
-        </g>
-        <g stroke="#D5C8B2" stroke-width="2" fill="none">
-          <path d="M78 104 v92 M22 150 h112 M50 112 v84 M106 112 v84"/>
-          <path d="M322 104 v92 M266 150 h112 M294 112 v84 M350 112 v84"/>
-        </g>
-        <path d="M0 500 h400" stroke="#D5C8B2" stroke-width="3"/>
-        <path d="M0 500 h400 v120 H0 z" fill="#F2EBDA"/>
-        <g stroke="#E3D8C4" stroke-width="2.4" fill="none">
-          <path d="M50 500 v120 M150 500 v120 M250 500 v120 M350 500 v120"/>
-          <path d="M0 544 h400 M0 588 h400"/>
-        </g>
-      </svg>
       <div class="clockwrap">
         <span class="rod"></span>
         <span class="case"><span id="slot-clock-home"></span></span>
@@ -745,7 +741,6 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
               stroke-linecap="round" stroke-linejoin="round"/>
         <path d="M8 54 h44" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>
       </svg><b>出口<span>逛夜市</span></b></button>
-      </div>
     </div>
     <p class="platnote" id="platnote">蓋到車站的章，就能用大廳的大鐘找到那一站</p>
   </div>
