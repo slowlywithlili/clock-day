@@ -59,7 +59,38 @@
   /* 章冊在「紀念章台」裡面，首頁只有一個入口。要看章就得走進去。
      helper 一定要確認真的切過去了——不確認的話，就算哪天清單又被搬回首頁，
      這些測試照樣全綠，等於白測。 */
+  /* 四趟旅程各綁一段路線：玩哪一趟，就先蓋那一段的章。
+     那一段蓋滿了才會往後面的站走，所以兩種情況都算過：
+     (1) 蓋到的站落在這一段裡；(2) 這一段早就一站不剩了。
+     只寫 (1) 的話，玩到後面那一段滿了就會紅；只寫 (2) 等於沒測。
+     用站號不用站名——加站、改站名的時候測試不用跟著改。 */
+  var LEG = {day:[0,6], station:[7,13], quest:[14,19], market:[20,26]};
+  function legOk(key, name){
+    openBook();
+    var rows = [].slice.call($('#booklist').querySelectorAll('li'));
+    var at = -1, full = true, a = LEG[key][0], b = LEG[key][1], i;
+    for (i = 0; i < rows.length; i++)
+      if (((rows[i].querySelector('.nm') || {}).textContent || '').trim() === name) at = i;
+    for (i = a; i <= b; i++) if (rows[i] && rows[i].classList.contains('off')) full = false;
+    closeBook();
+    return { ok: (at >= a && at <= b) || full, at: at, full: full };
+  }
+  function awarded(){
+    var m = /「([^」]+)」/.exec($('#gotstamp').textContent || '');
+    return m ? m[1] : '';
+  }
+
+  /* 右上角那顆每個畫面都按得到，所以「回去」要回到進來的地方，
+     不是一律回首頁——旅程中途看一眼章，不可以把整趟弄丟。 */
+  var VLIST = ['home','book','set','read','gap','rush','pair','done'];
+  var BOOKFROM = '';
+  function curView(){
+    for (var i = 0; i < VLIST.length; i++)
+      if (!$('#v-' + VLIST[i]).classList.contains('hide')) return VLIST[i];
+    return '?';
+  }
   function openBook(){
+    BOOKFROM = curView();
     $('[data-go="book"]').click();
     ok('紀念章台進得去', !$('#v-book').classList.contains('hide') &&
        $('#v-home').classList.contains('hide') &&
@@ -67,11 +98,18 @@
        $('#title').textContent + '／章台 hide=' + $('#v-book').classList.contains('hide'));
     ok('紀念章台不是首頁的一部分', !$('#v-home').contains($('#booklist')));
     ok('紀念章台看不到大廳的圖', $('#v-home').classList.contains('hide'));
+    /* 人已經站在章台前面了，右上角那顆要收起來——但要留著位子，
+       不然標題會在進出章台的時候左右跳。 */
+    ok('進了章台，右上角那顆收起來但位子留著',
+       $('#bookbtn').classList.contains('ph') &&
+       $('#bookbtn').getBoundingClientRect().width > 0,
+       $('#bookbtn').className);
   }
   function closeBook(){
     $('#homebtn').click();
-    ok('紀念章台回得來', !$('#v-home').classList.contains('hide') &&
-       $('#v-book').classList.contains('hide'));
+    ok('紀念章台回得來，而且回到進來的地方',
+       $('#v-book').classList.contains('hide') && curView() === BOOKFROM,
+       curView() + ' 要回 ' + BOOKFROM);
   }
   function bookText(){ openBook(); var t = $('#booklist').textContent || '';
                        closeBook(); return t; }
@@ -119,11 +157,13 @@
 
   function main(){
     ok('一開始在首頁', !$('#v-home').classList.contains('hide'));
-    ok('首頁有七個遊戲加一個紀念章台', document.querySelectorAll('[data-go]').length === 8,
+    ok('首頁有八個遊戲，加上右上角的紀念章',
+       document.querySelectorAll('[data-go]').length === 9,
        document.querySelectorAll('[data-go]').length);
-    /* 每個遊戲都是站裡的一個地方。地名是小孩看到的入口，不可以漏掉。 */
+    /* 每個遊戲都是站裡的一個地方。地名是小孩看到的入口，不可以漏掉。
+       紀念章台不在這張表裡——它搬到右上角了，不是站裡的一個地方。 */
     var PLACES = {set:'售票口', read:'時刻表', pair:'置物櫃', day:'候車室',
-                  station:'月台', quest:'服務台', market:'出口', book:'紀念章台'};
+                  station:'月台', quest:'服務台', market:'出口', rush:'剪票口'};
     var miss = '';
     for (var pk in PLACES){
       var btn = $('[data-go="' + pk + '"]');
@@ -136,9 +176,60 @@
        document.querySelectorAll('#v-home .spots .spot[data-go]').length === 8,
        document.querySelectorAll('#v-home .spots .spot[data-go]').length);
     ok('首頁有畫出來的大廳', !!$('#v-home .hallbg'));
-    /* 窗外的火車 */
+
+    /* ---------- 紀念章搬到右上角 ---------- */
+    ok('紀念章在置頂列，不在那排車票裡',
+       !!$('.top #bookbtn') && !$('#v-home .spots #bookbtn'));
+    ok('紀念章靠右，標題還在正中間', (function(){
+         var w = $('.wrap').getBoundingClientRect();
+         var b = $('#bookbtn').getBoundingClientRect();
+         var h = $('#title').getBoundingClientRect();
+         /* 靠右：右緣貼著 .wrap 的右緣（差 2px 以內）
+            置中：標題的中心和 .wrap 的中心差 2px 以內 */
+         return Math.abs(b.right - w.right) < 2 &&
+                Math.abs((h.left + h.right) / 2 - (w.left + w.right) / 2) < 2;
+       })(), '右差 ' + Math.round($('#bookbtn').getBoundingClientRect().right -
+                                  $('.wrap').getBoundingClientRect().right));
+    ok('紀念章按得到（至少 44×44）', (function(){
+         var r = $('#bookbtn').getBoundingClientRect();
+         return r.width >= 44 && r.height >= 44;
+       })(), Math.round($('#bookbtn').getBoundingClientRect().width) + '×' +
+             Math.round($('#bookbtn').getBoundingClientRect().height));
+
+    /* ---------- 每個地方都是一張車票 ---------- */
+    ok('每張票都有色帶、撕線和打洞孔', (function(){
+         var bad = '';
+         [].forEach.call(document.querySelectorAll('#v-home .spot'), function(b){
+           var band = getComputedStyle(b, '::before');
+           var tear = getComputedStyle(b, '::after');
+           var h = parseFloat(band.height) || 0;
+           if (h < 4) bad += b.textContent.slice(0, 3) + '沒色帶 ';
+           if (tear.borderTopStyle !== 'dashed') bad += b.textContent.slice(0, 3) + '沒撕線 ';
+           if (!b.querySelector('i.pun')) bad += b.textContent.slice(0, 3) + '沒打洞 ';
+         });
+         return !bad;
+       })(), '有票少了零件');
+    /* 色帶不可以全部同色：小孩還不讀字的時候就是靠顏色認票的 */
+    ok('每張票的色帶顏色都不一樣', (function(){
+         var seen = {}, n = 0;
+         [].forEach.call(document.querySelectorAll('#v-home .spot'), function(b){
+           var c = getComputedStyle(b, '::before').backgroundColor;
+           if (!seen[c]){ seen[c] = 1; n++; }
+         });
+         return n === 8;
+       })());
+
+    /* ---------- 窗外的火車 ---------- */
     var tr = document.querySelectorAll('#v-home .hallbg .train');
-    ok('窗外有兩列火車', tr.length === 2, tr.length);
+    ok('窗外有三列火車', tr.length === 3, tr.length);
+    ok('窗外三列是三種不同的車', (function(){
+         var seen = {}, n = 0;
+         [].forEach.call(tr, function(g){
+           var h = g.getAttribute('href') || '';
+           if (!seen[h]){ seen[h] = 1; n++; }
+         });
+         return n === 3;
+       })(), [].map.call(tr, function(g){ return g.getAttribute('href'); }).join('/'));
     ok('火車夾在窗戶的形狀裡，不會跑到牆上',
        [].every.call(tr, function(g){
          var c = g.parentNode.getAttribute('clip-path') || '';
@@ -153,20 +244,24 @@
          }).pop();
          return bars && kids.indexOf(bars) > kids.indexOf(clip);
        })(), '順序不對');
-    ok('兩列火車都在跑', [].every.call(tr, function(g){
+    ok('三列火車都在跑', [].every.call(tr, function(g){
          var n = getComputedStyle(g).animationName;
          return n && n !== 'none';
        }), [].map.call(tr, function(g){ return getComputedStyle(g).animationName; }).join('/'));
-    ok('兩列火車的方向和速度不一樣', (function(){
-         var a = getComputedStyle(tr[0]), b = getComputedStyle(tr[1]);
-         return a.animationName !== b.animationName &&
-                a.animationDuration !== b.animationDuration;
+    ok('三列火車的速度都不一樣，方向也不是全同一邊', (function(){
+         var dur = {}, dir = {}, n = 0, m = 0;
+         [].forEach.call(tr, function(g){
+           var c = getComputedStyle(g);
+           if (!dur[c.animationDuration]){ dur[c.animationDuration] = 1; n++; }
+           if (!dir[c.animationName]){ dir[c.animationName] = 1; m++; }
+         });
+         return n === 3 && m >= 2;
        })());
     /* 停下來的時候要各停一扇窗。少了這條，關掉動畫兩列都會回到 x=0，
        疊在左邊那扇窗裡。
        這條**一定要去讀真正的 CSS**——自己注入一段樣式再去量，量到的是
        測試自己寫的東西，把 index.html 裡那幾行刪光也照樣會過。 */
-    ok('關掉動畫，兩列火車各停一扇窗', (function(){
+    ok('關掉動畫，窗外的火車各停一處', (function(){
          var want = {}, i, j, sh, rules;
          for (i = 0; i < document.styleSheets.length; i++){
            try { rules = document.styleSheets[i].cssRules; } catch (e) { continue; }
@@ -175,15 +270,127 @@
              if (sh.type !== 4 || sh.conditionText.indexOf('reduced-motion') < 0) continue;
              for (var k = 0; k < sh.cssRules.length; k++){
                var r = sh.cssRules[k];
-               if (r.selectorText === '.train.near' || r.selectorText === '.train.far'){
+               if (r.selectorText === '.train.near' || r.selectorText === '.train.mid' ||
+                   r.selectorText === '.train.far'){
                  want[r.selectorText] = r.style.transform;
                }
              }
            }
          }
-         return !!want['.train.near'] && !!want['.train.far'] &&
-                want['.train.near'] !== want['.train.far'];
-       })(), '沒有在 prefers-reduced-motion 裡把兩列分開停');
+         return !!want['.train.near'] && !!want['.train.mid'] && !!want['.train.far'] &&
+                want['.train.near'] !== want['.train.far'] &&
+                want['.train.mid'] !== want['.train.far'] &&
+                want['.train.near'] !== want['.train.mid'];
+       })(), '沒有在 prefers-reduced-motion 裡把三列分開停');
+
+    /* 關掉動畫，火車要**真的**停。
+       `.train{animation:none}` 的權重是 (0,1,0)，永遠輸給 `.train.near` 的 (0,2,0)——
+       不管排在哪裡都蓋不掉。所以這一條檢查的是「最後一條設動畫的規則，
+       是不是 reduced-motion 裡那一條」，不是「有沒有寫」。
+       只檢查有沒有寫的話，這個坑踩第四次也照樣綠燈。 */
+    function lastAnim(sels){
+      var order = [], i, j, k, rules, sh;
+      for (i = 0; i < document.styleSheets.length; i++){
+        try { rules = document.styleSheets[i].cssRules; } catch (e) { continue; }
+        for (j = 0; j < rules.length; j++){
+          sh = rules[j];
+          if (sh.type === 1) order.push({sel: sh.selectorText, red: false, st: sh.style});
+          else if (sh.type === 4 && (sh.conditionText || '').indexOf('reduced-motion') >= 0)
+            for (k = 0; k < sh.cssRules.length; k++)
+              order.push({sel: sh.cssRules[k].selectorText, red: true, st: sh.cssRules[k].style});
+        }
+      }
+      var last = null;
+      for (var q = 0; q < order.length; q++){
+        var o = order[q];
+        if (sels.indexOf(o.sel) < 0) continue;
+        if (o.st.animationName || o.st.animation) last = o;
+      }
+      return last && last.red && /none/.test(last.st.animationName || last.st.animation);
+    }
+    ok('關掉動畫，窗外的火車真的停得下來（權重和順序都對）',
+       lastAnim(['.train', '.train.near', '.train.mid', '.train.far']),
+       '有火車的動畫排在 reduced-motion 後面，或者權重比它高');
+
+    /* ---------- 整個畫面的背景也有火車 ---------- */
+    var bg = document.querySelectorAll('#rails .tr');
+    ok('背景有五列火車', bg.length === 5, bg.length);
+    ok('背景那一層鋪滿整個視窗，而且不吃點擊', (function(){
+         var c = getComputedStyle($('#rails'));
+         return c.position === 'fixed' && c.pointerEvents === 'none' &&
+                c.overflow === 'hidden';
+       })(), getComputedStyle($('#rails')).position + '／' +
+             getComputedStyle($('#rails')).pointerEvents);
+    ok('五列是五種不同的車', (function(){
+         var seen = {}, n = 0;
+         [].forEach.call(bg, function(g){
+           var h = (g.querySelector('use') || {getAttribute: function(){ return ''; }})
+                     .getAttribute('href');
+           if (h && !seen[h]){ seen[h] = 1; n++; }
+         });
+         return n === 5;
+       })());
+    ok('五列都在跑，而且高度都不一樣', (function(){
+         var top = {}, n = 0, ok2 = true;
+         [].forEach.call(bg, function(g){
+           var c = getComputedStyle(g);
+           if (!c.animationName || c.animationName === 'none') ok2 = false;
+           if (!top[c.top]){ top[c.top] = 1; n++; }
+         });
+         return ok2 && n === 5;
+       })());
+    /* 慢。最快的一趟也要走將近一分鐘——背景會動是為了讓畫面活著，
+       不是表演；跑太快會把視線從鐘面上拉走。 */
+    ok('背景的火車夠慢（每一趟都超過 40 秒）', (function(){
+         var slow = true;
+         [].forEach.call(bg, function(g){
+           if (parseFloat(getComputedStyle(g).animationDuration) < 40) slow = false;
+         });
+         return slow;
+       })(), [].map.call(bg, function(g){
+         return getComputedStyle(g).animationDuration; }).join('/'));
+    /* 淡。卡片是不透明的，火車只該在縫隙和兩側露出來。 */
+    ok('背景的火車夠淡（不會跟字搶）', (function(){
+         var pale = true;
+         [].forEach.call(bg, function(g){
+           if (parseFloat(getComputedStyle(g).opacity) > 0.42) pale = false;
+         });
+         return pale;
+       })(), [].map.call(bg, function(g){ return getComputedStyle(g).opacity; }).join('/'));
+    /* 每一種車都要有 3～4 節。數的是真的畫出來的車廂，不是我在註解裡宣告的。 */
+    ok('五種車每一種都有 3 到 4 節車廂', (function(){
+         var bad = '', syms = document.querySelectorAll('#trainsym symbol');
+         if (syms.length !== 5) return false;
+         [].forEach.call(syms, function(sy){
+           var cars = sy.querySelector('.cars');
+           var n = cars ? cars.children.length : 0;
+           if (n < 3 || n > 4) bad += sy.id + '=' + n + ' ';
+         });
+         return !bad;
+       })(), [].map.call(document.querySelectorAll('#trainsym symbol'), function(sy){
+         var c = sy.querySelector('.cars');
+         return sy.id + '=' + (c ? c.children.length : 0); }).join(' '));
+    /* 停下來的時候五列也要各停一處，不然會疊成一坨。 */
+    ok('關掉動畫，背景五列各停一處', (function(){
+         var want = {}, i, j, sh, rules, n = 0;
+         for (i = 0; i < document.styleSheets.length; i++){
+           try { rules = document.styleSheets[i].cssRules; } catch (e) { continue; }
+           for (j = 0; j < rules.length; j++){
+             sh = rules[j];
+             if (sh.type !== 4 || sh.conditionText.indexOf('reduced-motion') < 0) continue;
+             for (var k = 0; k < sh.cssRules.length; k++){
+               var r = sh.cssRules[k];
+               if (/^\.tr[1-5]$/.test(r.selectorText || '') && r.style.transform)
+                 want[r.style.transform] = 1;
+             }
+           }
+         }
+         for (var q in want) n++;
+         return n === 5;
+       })(), '沒有在 prefers-reduced-motion 裡把五列分開停');
+    ok('關掉動畫，背景的火車真的停得下來（權重和順序都對）',
+       lastAnim(['.tr', '.tr1', '.tr2', '.tr3', '.tr4', '.tr5']),
+       '有火車的動畫排在 reduced-motion 後面，或者權重比它高');
     ok('大廳的背景不是空的',
        $('#v-home .hallbg').children.length >= 6, $('#v-home .hallbg').children.length);
     /* 排成一張圖，不是排成一條清單：八個地方要落在三列上（3 / 2 / 3）。
@@ -681,7 +888,7 @@
   /* ---------- 小熊的一天 ---------- */
   /* 每一站的時刻不是寫死的，是在一個區間裡隨機抽。
      小孩如果記住「起床就是 7 點」，學會的是背答案不是讀鐘。 */
-  var DAYW = [[360,450],[420,480],[690,750],[900,990],[1110,1200],[1230,1290]];
+  var DAYW = [[360,420],[430,480],[490,540],[550,610],[1110,1200],[1230,1290]];
   var DAYK = ['set','read','set','read','set','read'];
 
   /* 畫面上只看得到 12 小時讀數，把它還原成「從半夜零點算起」的絕對時刻。
@@ -739,7 +946,7 @@
       /* 只印 12 小時讀數的話，12 點 30 分下一列接 4 點 10 分看起來像倒退 */
       var parts = [].map.call($('#daylist').querySelectorAll('li em'),
                               function(e){ return e.textContent; }).join(',');
-      ok(lab + '時間表標了上午下午', parts.indexOf('下午') >= 0 && parts.indexOf('晚上') >= 0, parts);
+      ok(lab + '時間表標了上午下午', parts.indexOf('早上') >= 0 && parts.indexOf('晚上') >= 0, parts);
       /* 這一輪全程開著「顯示讀數」，等於旁邊就有答案，不可以算成自己讀出來的 */
       ok(lab + '開著顯示讀數不算自己讀出來的',
          ($('#donemsg').textContent || '').indexOf('自己讀出來') < 0, $('#donemsg').textContent);
@@ -750,6 +957,9 @@
       var dtx = $('#gotstamp').textContent || '';
       ok(lab + '走完就往前一站', !$('#gotstamp').classList.contains('hide') &&
          /車站/.test(dtx), dtx);
+      var dlg = legOk('day', awarded());
+      ok(lab + '蓋的是北部那一段的章', dlg.ok,
+         awarded() + ' 是第 ' + (dlg.at + 1) + ' 站，北部是 1–7，整段蓋滿=' + dlg.full);
       ok(lab + '結果畫面有交代章要去哪裡蓋',
          dtx.indexOf('紀念章台') >= 0 || dtx.indexOf('8 點') >= 0, dtx);
       $('#homebtn').click();
@@ -801,9 +1011,9 @@
   /* ================= 兔子的小火車站／貓頭鷹的夜市 ================= */
   /* 時段都要裝得下整點、要照順序，跟小熊那一趟同一組規則。 */
   var TRIPW = {
-    station: [[330,400],[420,480],[510,580],[600,660]],
+    station: [[600,660],[670,730],[740,790],[800,860]],
     market:  [[1020,1080],[1110,1170],[1200,1260],[1290,1350]],
-    quest:   [[780,840],[870,930],[960,1020],[1050,1110]]
+    quest:   [[780,840],[860,920],[940,1000],[1020,1080]]
   };
   var TRIPK = {station: ['next','wait','when','wait'],
                market:  ['when','when','wait','wait'],
@@ -828,7 +1038,7 @@
   function picks(){ return [].slice.call(document.querySelectorAll('#gchoices .pick')); }
 
   function nextTrip(){
-    if (ti >= TRIPS.length) return homeTests();
+    if (ti >= TRIPS.length) return rushTests();
     var key = TRIPS[ti][0], dv = TRIPS[ti][1];
     $('#homebtn').click();
     chip('[data-v="' + dv + '"]');
@@ -864,6 +1074,10 @@
       var tx = $('#gotstamp').textContent || '';
       ok(lab + '走完車就往前一站', !$('#gotstamp').classList.contains('hide') &&
          /車站/.test(tx), tx);
+      var lg = legOk(key, awarded());
+      ok(lab + '蓋的是這一趟自己那一段的章', lg.ok,
+         awarded() + ' 是第 ' + (lg.at + 1) + ' 站，這一段是 ' +
+         (LEG[key][0] + 1) + '–' + (LEG[key][1] + 1) + '，整段蓋滿=' + lg.full);
       ok(lab + '結果畫面有交代這張章怎麼辦',
          tx.indexOf('紀念章台') >= 0 || /點/.test(tx), tx);
       $('#homebtn').click();
@@ -1037,6 +1251,295 @@
     }, 900);
   }
 
+  /* ---------- 剪票口：趕火車 ----------
+     兩種問法輪流出：單數題「還有幾分鐘」用選的，雙數題「現在幾點」用撥的。
+     這裡每一題都自己算一次正解，不是「隨便點一個看它有沒有反應」。 */
+  function tkTime(el){
+    var m = /^(\d+)點(?:(\d+)分)?$/.exec(((el && el.textContent) || '').replace(/\s/g, ''));
+    return m ? (+m[1] % 12) * 60 + (+(m[2] || 0)) : -1;
+  }
+  function tkMin(el){
+    var m = /(\d+)/.exec((el && el.textContent) || '');
+    return m ? +m[1] : -1;
+  }
+
+  function rushTests(){
+    $('#homebtn').click();
+    chip('[data-v="5"]');
+    $('[data-go="rush"]').click();
+    ok('進得去剪票口', !$('#v-rush').classList.contains('hide') &&
+       $('#title').textContent === '剪票口', $('#title').textContent);
+    ok('剪票口有一張車票', !!$('#uticket .big'), $('#uticket').textContent);
+    ok('票上寫著開往哪一站', /車站/.test($('#uticket .to').textContent || ''),
+       $('#uticket').textContent);
+    ok('票上寫著車種', ($('#uticket .kind').textContent || '').length >= 2,
+       $('#uticket .kind').textContent);
+    rushStep(0);
+  }
+
+  function rushStep(i){
+    if (i >= 5){
+      ok('五題走完看得到結果', !$('#v-done').classList.contains('hide'));
+      ok('剪票口的結果有自己的標題', $('#doneh').textContent === '五班車都趕上了',
+         $('#doneh').textContent);
+      var tx = $('#gotstamp').textContent || '';
+      ok('趕完車也往前一站', !$('#gotstamp').classList.contains('hide') && /車站/.test(tx), tx);
+      $('#homebtn').click();
+      return rushDiff(0);
+    }
+    var turn = (i % 2 === 1);
+    ok('第 ' + (i+1) + ' 題的進度是 ' + (i+1) + '/5',
+       $('#ucount').textContent === (i+1) + ' / 5', $('#ucount').textContent);
+    /* 單數題用選的、雙數題用撥的，兩套輸入不可以同時出現 */
+    ok('第 ' + (i+1) + ' 題' + (turn ? '用撥的' : '用選的'),
+       $('#uchoices').classList.contains('hide') === turn &&
+       $('#slot-tune-rush').classList.contains('hide') === !turn,
+       '選項 hide=' + $('#uchoices').classList.contains('hide'));
+    var bigs = $('#uticket').querySelectorAll('.big');
+    var dep = tkTime(bigs[0]);
+    ok('第 ' + (i+1) + ' 題票上讀得到開車時間', dep >= 0, $('#uticket').textContent);
+    /* 車種和目的地不可以各抽各的。「高鐵開往十分車站」不存在，
+       「自強號開往多良車站」更糟——多良的章上自己寫著火車不停了。 */
+    var tkt = $('#uticket').textContent || '';
+    ok('第 ' + (i+1) + ' 題的票不會開往已經廢站的多良', tkt.indexOf('多良') < 0, tkt);
+    ok('第 ' + (i+1) + ' 題的票是台鐵的票，不會寫高鐵', tkt.indexOf('高鐵') < 0, tkt);
+
+    if (!turn){
+      /* A：鐘面是現在，答案是現在到開車之間差幾分鐘 */
+      var now = readState();
+      var want = ((dep - now) % 720 + 720) % 720;
+      ok('第 ' + (i+1) + ' 題問的是還有幾分鐘',
+         ($('#ulead').textContent || '').indexOf('幾分鐘') >= 0, $('#ulead').textContent);
+      ok('第 ' + (i+1) + ' 題票上只印開車時間，不會把答案一起印出來',
+         bigs.length === 1, bigs.length);
+      var ps = [].slice.call(document.querySelectorAll('#uchoices .pick'));
+      ok('第 ' + (i+1) + ' 題有四個選項', ps.length === 4, ps.length);
+      var vals = ps.map(tkMin), seen = {}, dup = 0, k;
+      for (k = 0; k < vals.length; k++){ if (seen[vals[k]]) dup++; else seen[vals[k]] = 1; }
+      ok('第 ' + (i+1) + ' 題四個選項都不一樣', dup === 0, vals.join(','));
+      ok('第 ' + (i+1) + ' 題正解在選項裡', vals.indexOf(want) >= 0,
+         '要 ' + want + '，有 ' + vals.join(','));
+      /* 先按提示，確認它講方法而不是直接報答案 */
+      $('#uhintbtn').click();
+      var hint = $('#note').textContent || '';
+      ok('第 ' + (i+1) + ' 題的提示是慢慢來開頭', hint.indexOf('慢慢來') === 0, hint);
+      /* 提示要講方法，不要替他把答案說出來。
+         「長針從 0 分走到 45 分」不算洩題——那是鐘面上的刻度，還是要自己數；
+         真的洩題是直接寫出「還有 45 分」。 */
+      ok('第 ' + (i+1) + ' 題的提示不直接講答案', hint.indexOf('還有') < 0, hint);
+      var hit = ps[vals.indexOf(want)];
+      hit.click();
+      ok('第 ' + (i+1) + ' 題選對了會說對了',
+         ($('#note').textContent || '').indexOf('對了') === 0, $('#note').textContent);
+      ok('第 ' + (i+1) + ' 題選對了才出現下一題',
+         !$('#unextbtn').classList.contains('hide'));
+    } else {
+      /* B：票上有開車時間和還有幾分鐘，答案是把鐘撥到現在 */
+      ok('第 ' + (i+1) + ' 題問的是現在幾點',
+         ($('#ulead').textContent || '') === '現在幾點', $('#ulead').textContent);
+      ok('第 ' + (i+1) + ' 題票上有開車時間和還剩幾分鐘', bigs.length === 2, bigs.length);
+      var dur = tkMin(bigs[1]);
+      var ans = ((dep - dur) % 720 + 720) % 720;
+      ok('第 ' + (i+1) + ' 題一開始的鐘面不是答案', readState() !== ans, readState());
+      /* 撥錯一次，要給提示、而且還能再撥 */
+      ok('第 ' + (i+1) + ' 題撥得動', setTo(((ans + 30) % 720)), readState());
+      $('#ugobtn').click();
+      ok('第 ' + (i+1) + ' 題撥錯了會給提示',
+         ($('#note').textContent || '').indexOf('慢慢來') === 0, $('#note').textContent);
+      ok('第 ' + (i+1) + ' 題撥錯了還能再撥', !$('#v-done').classList.contains('hide') === false &&
+         !$('#v-rush').classList.contains('hide'));
+      ok('第 ' + (i+1) + ' 題撥得到正解', setTo(ans), readState() + ' 要 ' + ans);
+      $('#ugobtn').click();
+      ok('第 ' + (i+1) + ' 題撥對了會說對了',
+         ($('#note').textContent || '').indexOf('對了') === 0, $('#note').textContent);
+      ok('第 ' + (i+1) + ' 題撥對了才出現下一題',
+         !$('#unextbtn').classList.contains('hide'));
+    }
+    setTimeout(function(){
+      $('#unextbtn').click();
+      rushStep(i + 1);
+    }, 500);
+  }
+
+  /* 四種難度都要出得了題。整點難度最容易出事：
+     合法時刻只有 12 個，「起始鐘面要離答案 90 分以上」的迴圈有可能挑不到。 */
+  var RDIFF = ['60', '30', '1', '5'];
+  function rushDiff(k){
+    if (k >= RDIFF.length) return trapTests();
+    var dv = RDIFF[k];
+    $('#homebtn').click();
+    chip('[data-v="' + dv + '"]');
+    $('[data-go="rush"]').click();
+    var bigs = $('#uticket').querySelectorAll('.big'), dep = tkTime(bigs[0]);
+    ok('難度 ' + dv + ' 出得了題', dep >= 0 && !$('#v-rush').classList.contains('hide'),
+       $('#uticket').textContent);
+    var now = readState(), want = ((dep - now) % 720 + 720) % 720;
+    var vals = [].map.call(document.querySelectorAll('#uchoices .pick'), tkMin);
+    ok('難度 ' + dv + ' 第一題的正解在選項裡', vals.indexOf(want) >= 0,
+       '要 ' + want + '，有 ' + vals.join(','));
+    ok('難度 ' + dv + ' 的分鐘數是 5 的倍數（不是在考心算）', want % 5 === 0, want);
+    /* 第二題是用撥的：答案一定要撥得到。撥一下走一個難度格，
+       答案不是那個格的倍數的話，小孩永遠撥不到，而且畫面上看不出為什麼。 */
+    var hit = vals.indexOf(want);
+    document.querySelectorAll('#uchoices .pick')[hit].click();
+    return setTimeout(function(){
+      $('#unextbtn').click();
+      var b2 = $('#uticket').querySelectorAll('.big');
+      var ans = ((tkTime(b2[0]) - tkMin(b2[1])) % 720 + 720) % 720;
+      ok('難度 ' + dv + ' 第二題撥得到答案', setTo(ans), readState() + ' 要 ' + ans);
+      $('#homebtn').click();
+      rushDiff(k + 1);
+    }, 700);
+  }
+
+  /* ---------- 紀念章台從每個畫面都進得去：踩過的坑 ----------
+     這四條都是「中途跑去看一眼章冊」造成的。共同原因是 S.gen：
+     換畫面會 +1，而好幾個延遲動作都拿它當「還算不算數」的依據。
+     進章冊也是換畫面，於是那些動作全部默默取消，遊戲就卡在半路。 */
+  function trapTests(){
+    $('#homebtn').click();
+    chip('[data-v="5"]');
+
+    /* 1. 答對後馬上進章冊，回來「下一題」要按得動 */
+    $('[data-go="read"]').click();
+    var now0 = readState();
+    var hit = [].slice.call(document.querySelectorAll('#choices .pick'))
+                .filter(function(b){ return timeOf(b.textContent) === now0; })[0];
+    ok('看鐘選時間：找得到正解那一顆', !!hit, now0);
+    hit.click();
+    ok('選對了出現下一題', !$('#nextbtn').classList.contains('hide'));
+    openBook(); closeBook();
+    /* 連點保護本來就要擋 450ms，所以要等過那一段再看。
+       要抓的是「永遠解不開」，不是「現在還鎖著」。 */
+    return setTimeout(function(){
+      ok('答對後馬上進章冊，回來「下一題」按得動', !$('#nextbtn').disabled, '按不動');
+      $('#nextbtn').click();
+      ok('真的進得了下一題', $('#rcount').textContent === '2 / 5', $('#rcount').textContent);
+      trapPair();
+    }, 520);
+  }
+
+  function trapPair(){
+    /* 2+3. 置物櫃 */
+    $('#homebtn').click();
+    if ($('[data-tog="cover"]').getAttribute('aria-pressed') === 'true')
+      chip('[data-tog="cover"]');
+    $('[data-go="pair"]').click();
+    var cs = document.querySelectorAll('.card'), map = {}, pairs = [], i;
+    for (i = 0; i < cs.length; i++){
+      var lab = (cs[i].getAttribute('aria-label') || '').replace('時鐘 ', '');
+      if (map[lab] === undefined) map[lab] = i; else pairs.push([map[lab], i]);
+    }
+    ok('置物櫃發得出三對', pairs.length === 3, pairs.length);
+    /* 要真的「配不上」，兩張必須**一張鐘面、一張時刻，而且時刻不一樣**。
+       明牌模式下點兩張同一種牌只是改選，不會鎖牌——
+       隨便挑兩張的話，這一條有一半機率根本沒測到鎖牌那條路。 */
+    function isDig(k){ return !!card(k).querySelector('.dg'); }
+    var A = -1, B = -1;
+    for (i = 0; i < pairs.length && A < 0; i++){
+      var p = pairs[i], q = pairs[(i + 1) % pairs.length];
+      var fa = isDig(p[0]) ? p[1] : p[0];          /* 這一對的鐘面那張 */
+      var db = isDig(q[0]) ? q[0] : q[1];          /* 另一對的時刻那張 */
+      if (!isDig(fa) && isDig(db)){ A = fa; B = db; }
+    }
+    ok('找得到一張鐘面和一張配不上的時刻', A >= 0 && B >= 0, A + '／' + B);
+    card(A).click();
+    card(B).click();
+    ok('配不上，兩張一起停在畫面上',
+       !card(A).classList.contains('done') && !card(B).classList.contains('done'));
+    ok('配不上的時候整副牌先鎖住', (function(){
+         var free = freeCards().filter(function(k){ return k !== A && k !== B; })[0];
+         card(free).click();
+         return !card(free).classList.contains('sel');
+       })(), '沒有鎖住，這一條就測不到解鎖');
+    openBook(); closeBook();
+    setTimeout(function(){
+      /* **要點第三張牌來測**。A 在配不上的時候本來就還掛著 .sel
+         （P.sel 要等計時器跑完才清掉），拿 A 來驗等於沒驗——
+         這一條第一次寫就是這樣寫的，把修好的地方改壞照樣綠燈。 */
+      var free3 = freeCards().filter(function(k){ return k !== A && k !== B; })[0];
+      card(free3).click();
+      ok('配不上之後跑去看章冊，回來牌還翻得動',
+         card(free3).classList.contains('sel'), '整副牌鎖住了');
+      card(free3).click();                       /* 收回來，不要影響下面 */
+      var pa = pairs.filter(function(p){ return p[0] === A || p[1] === A; })[0];
+      card(pa[0]).click(); card(pa[1]).click();
+      var rest = pairs.filter(function(p){ return p !== pa; });
+      card(rest[0][0]).click(); card(rest[0][1]).click();
+      ok('前兩對配完了', document.querySelectorAll('.card.done').length === 4,
+         document.querySelectorAll('.card.done').length);
+      pairs = [pa, rest[0], rest[1]];
+      /* 最後一對配完，**留在章冊裡超過 700ms**，結算的計時器會在那時候跑掉 */
+      card(pairs[2][0]).click(); card(pairs[2][1]).click();
+      openBook();
+      setTimeout(function(){
+        closeBook();
+        setTimeout(function(){
+          ok('最後一對配完就去看章冊，回來還是結算得了',
+             !$('#v-done').classList.contains('hide'), '卡在 ' + curView());
+          ok('結算只跑一次，沒有多發章',
+             ($('#gotstamp').textContent || '').indexOf('車站') >= 0,
+             $('#gotstamp').textContent);
+          trapStamp();
+        }, 60);
+      }, 900);
+    }, 1000);
+  }
+
+  /* 4. 在結果頁進章冊把章蓋下去，回來那一行要跟著改 */
+  function trapStamp(){
+    var before = $('#gotstamp').textContent || '';
+    var nm = (/「([^」]+)」/.exec(before) || [0, ''])[1];
+    /* 還沒蓋的章有兩種說法：這一輪剛發的（去把章蓋下來）、
+       之前就在等的（還在紀念章台等你蓋下去）。兩種都算「還沒蓋」。 */
+    ok('結果頁說這張章還沒蓋', before.indexOf('蓋下') >= 0, before);
+    openBook();
+    var n0 = $('#booklist').querySelectorAll('[data-stamp]').length;
+    var row = [].slice.call($('#booklist').querySelectorAll('li.pend')).filter(function(li){
+      return ((li.querySelector('.nm') || {}).textContent || '').trim() === nm;
+    })[0];
+    ok('章冊裡找得到剛拿到的那一站', !!row, nm);
+    row.querySelector('[data-stamp]').click();
+    setTimeout(function(){
+      var n1 = $('#booklist').querySelectorAll('[data-stamp]').length;
+      ok('蓋下去就少一枚待蓋的', n1 === n0 - 1, n0 + ' → ' + n1);
+      closeBook();
+      var after = $('#gotstamp').textContent || '';
+      ok('在章冊蓋完章，回結果頁那一行跟著改', after.indexOf('蓋好了') >= 0, after);
+      ok('回結果頁不會又多發一枚章', after.indexOf(nm) >= 0, after);
+      trapStep();
+    }, 700);
+  }
+
+  /* 5. 在章冊換難度：回去那一題要用新難度重開，不可以留著撥不到的舊題 */
+  function trapStep(){
+    $('#homebtn').click();
+    chip('[data-v="5"]');
+    $('[data-go="set"]').click();
+    var t0 = target();
+    openBook();
+    chip('[data-v="30"]');
+    closeBook();
+    var t1 = target();
+    ok('在章冊換難度，回去那一題用新難度重開了', t1 % 30 === 0, t0 + ' → ' + t1);
+    ok('撥得到新題的答案', setTo(t1), readState() + ' 要 ' + t1);
+    $('#gobtn').click();
+    ok('新題撥對了會過', ($('#note').textContent || '').indexOf('對了') === 0,
+       $('#note').textContent);
+
+    /* 6. 整點難度：提示不可以講成「0 分走到 0 分」 */
+    $('#homebtn').click();
+    chip('[data-v="60"]');
+    $('[data-go="rush"]').click();
+    $('#uhintbtn').click();
+    var ht = $('#note').textContent || '';
+    ok('整點難度的提示不會說「0 分走到 0 分」', ht.indexOf('0 分走到 0 分') < 0, ht);
+    ok('整點難度的提示講的是繞幾圈', /圈/.test(ht), ht);
+    $('#homebtn').click();
+    chip('[data-v="5"]');
+    return homeTests();
+  }
+
   function homeTests(){ runRead(function(){ runPair(function(){ homeTests1(); }); }); }
 
   function homeTests1(){
@@ -1048,6 +1551,11 @@
     openBook();
     var pend = $('#booklist').querySelectorAll('.pend').length;
     ok('章台列出等著蓋的章', pend > 0, pend);
+    /* 還沒走到的站只寫站名。那兩句介紹也是獎勵的一部分，
+       先走到才讀得到——點不開，而且 DOM 裡根本不該有那段字。 */
+    ok('還沒走到的站點不開，也不洩漏介紹',
+       !$('#booklist li.off [data-info]') && !$('#booklist li.off .about'),
+       $('#booklist li.off') ? $('#booklist li.off').innerHTML.slice(0, 60) : '沒有未達站');
     ok('等著蓋的那一列整列都是按鈕',
        !!$('#booklist .pend > button[data-stamp]'), '沒有按鈕');
     /* 按下去之後動畫跑完才算蓋。中途按回去就不算——
@@ -1091,6 +1599,39 @@
 
   function homeTests2(){
     ok('蓋完之後沒有人還在等', !$('#booklist .pend'), '還有沒蓋的');
+
+    /* ---------- 點開一枚章，看那一站的兩句話 ---------- */
+    openBook();
+    var gr = $('#booklist').querySelectorAll('li.got');
+    ok('蓋好的章整列都是按鈕',
+       gr.length > 0 && !!gr[0].querySelector('button[data-info]'), gr.length);
+    function abOf(i){ return gr[i].querySelector('.about'); }
+    function shown(i){ return getComputedStyle(abOf(i)).display !== 'none'; }
+    ok('還沒點開的時候，介紹是收起來的', !shown(0));
+    gr[0].querySelector('button[data-info]').click();
+    ok('點一下，那一站的介紹打開了', shown(0));
+    ok('打開的那一列報得出來（給讀螢幕的）',
+       gr[0].querySelector('button[data-info]').getAttribute('aria-expanded') === 'true');
+    var ab = (abOf(0).textContent || '').trim();
+    ok('介紹不是空的', ab.length >= 16, ab);
+    ok('介紹最多兩句', (ab.match(/。/g) || []).length <= 2 &&
+       (ab.match(/。/g) || []).length >= 1, ab);
+    ok('介紹裡沒有形容詞式的空話', !/最美|很有名|非常/.test(ab), ab);
+    /* 一次只開一列。27 列全部攤開的話，要找剛蓋到的那一枚得捲很久。 */
+    gr[1].querySelector('button[data-info]').click();
+    ok('點第二枚，第一枚自己收起來', !shown(0) && shown(1));
+    gr[1].querySelector('button[data-info]').click();
+    ok('再點一次就收起來', !shown(1));
+    /* 每一站的介紹都不一樣：不是同一段話貼 27 次 */
+    var seenAb = {}, nAb = 0;
+    [].forEach.call(gr, function(li){
+      var t = ((li.querySelector('.about') || {}).textContent || '').trim();
+      if (t && !seenAb[t]){ seenAb[t] = 1; nAb++; }
+    });
+    /* 蓋到幾站就有幾段不一樣的介紹。「27 站全部都有」在 guard.py 裡
+       掃原始碼檢查——那裡才看得到還沒蓋到的站。 */
+    ok('蓋到的每一站都有自己的介紹', nAb === gr.length, nAb + ' / ' + gr.length);
+    closeBook();
     var SS = stamped(), oi, a1, b1;
     ok('蓋到的站夠多，下面才測得出東西', SS.length >= 5, SS.length);
     ok('首頁的紀念章台會報蓋到幾站',

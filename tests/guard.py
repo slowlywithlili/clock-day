@@ -96,6 +96,43 @@ else:
                            '不然兩個 ±5 分的範圍會疊在一起'
                            % (ROWS[i][1], ROWS[j][1], d))
 
+# 6. 每一站都要有兩句介紹
+#    章冊裡點開那一枚才看得到，所以只有「蓋到那一站」的人讀得到——
+#    測試跑不到還沒蓋的站，這裡在原始碼上把 27 站一次掃完。
+#    規矩：每一站都要有、1 到 2 句、不要形容詞式的空話。
+about = {}
+m = re.search(r"var ABOUT = \{(.*?)\n\};", src, re.S)
+if not m:
+    bad.append('在 index.html 裡找不到 ABOUT')
+else:
+    for sid, txt in re.findall(r"(\w+):\s*'([^']*)'", m.group(1)):
+        about[sid] = txt
+    for sid, name, _abs in ROWS:
+        t = about.get(sid)
+        if not t:
+            bad.append('%s 沒有介紹' % name)
+            continue
+        ns = t.count('。')
+        if ns < 1 or ns > 2:
+            bad.append('%s 的介紹有 %d 句：要 1 到 2 句' % (name, ns))
+        if len(t) < 16:
+            bad.append('%s 的介紹太短（%d 個字）' % (name, len(t)))
+        for w in ('最美', '很有名', '非常', '超級'):
+            if w in t:
+                bad.append('%s 的介紹寫了「%s」：只寫查得到的事實，形容詞不是知識' % (name, w))
+
+# 7. 車票上的車種要配得上目的地
+#    「高鐵開往十分車站」不存在；「自強號開往多良車站」更糟——
+#    多良的章上自己寫著火車已經不停了，兩個畫面會互相打架。
+#    這兩件事在資料上釘住，程式裡只剩一行 if 要維護。
+mk = re.search(r"var TRAINKIND = \[(.*?)\];", src, re.S)
+if not mk:
+    bad.append('在 index.html 裡找不到 TRAINKIND')
+elif '高鐵' in mk.group(1):
+    bad.append('車票的車種裡有高鐵：章冊收的是台鐵的站，高鐵只跑在背景那一層')
+if not re.search(r"\{id:'duoliang',[^}]*closed:1", src):
+    bad.append('多良已經廢站，LOOP 那一列要標 closed:1，不然車票會印出開往多良的車')
+
 n = len(calls)
 if bad:
     print('GUARD BAD(' + str(len(bad)) + ')')

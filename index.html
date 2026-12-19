@@ -44,12 +44,39 @@
 #place.on{height:124px;opacity:1;margin:10px 0 0;border-width:2px}
 #place svg{display:block;width:100%;height:124px}
 #orb.nofx{transition:none}
+
+/* ---------- 整個畫面的背景：幾列火車慢慢開過去 ----------
+   跟大廳窗外那幾列是同一套車（五種車型都定義在 #trainsym 裡，
+   這裡只是 <use> 取用）。這一層鋪滿整個視窗，每個畫面都在跑。
+
+   三條規矩：
+   1. **慢**。最快的一趟也要走將近一分鐘。背景會動是為了讓畫面活著，
+      不是表演；跑太快會把視線從鐘面上拉走。
+   2. **淡**。opacity 壓在 .3 以下。卡片是不透明的，火車只在縫隙和
+      頁面兩側露出來，那樣剛剛好。
+   3. **不吃點擊**。pointer-events:none，而且 overflow:hidden——
+      不然 translateX(100vw) 會把整份文件撐寬，右邊被切掉。 */
+#rails{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+.tr{position:absolute;left:0;display:block;will-change:transform}
+@keyframes railR{from{transform:translateX(-220px)}to{transform:translateX(100vw)}}
+@keyframes railL{from{transform:translateX(100vw)}to{transform:translateX(-220px)}}
+.tr1{top:7%; width:186px;opacity:.20;animation:railR 82s linear infinite}
+.tr2{top:27%;width:170px;opacity:.26;animation:railL 64s linear infinite;animation-delay:-22s}
+.tr3{top:46%;width:150px;opacity:.18;animation:railR 96s linear infinite;animation-delay:-40s}
+.tr4{top:66%;width:178px;opacity:.24;animation:railL 72s linear infinite;animation-delay:-12s}
+.tr5{top:85%;width:200px;opacity:.28;animation:railR 56s linear infinite;animation-delay:-34s}
 @media (prefers-reduced-motion:reduce){
-  /* 停下來的時候要「各停一扇窗」。只寫 animation:none 的話兩列都會回到
-     x=0，疊在左邊那扇窗裡。 */
-  .train{animation:none}
-  .train.near{transform:translateX(14px)}
-  .train.far{transform:translateX(286px)}
+  /* 背景那五列：只寫 animation:none 的話五列會全部回到 x=0，疊成一坨停在左邊。
+     各給一個位置，看起來才像五列停在不同的地方。
+     這一段排在 .tr1….tr5 後面，權重一樣（都是 0,1,0），所以蓋得過去。
+     窗外那三列不在這裡——它們的選擇器是 .train.near（0,2,0），
+     要用一樣的權重、排在宣告動畫的那幾行後面才蓋得掉。 */
+  .tr{animation:none;will-change:auto}
+  .tr1{transform:translateX(4vw)}
+  .tr2{transform:translateX(46vw)}
+  .tr3{transform:translateX(22vw)}
+  .tr4{transform:translateX(62vw)}
+  .tr5{transform:translateX(34vw)}
   #sky,#orb{transition:none}
 }
 html,body{height:100%}
@@ -61,8 +88,25 @@ body{
 }
 .wrap{width:100%;max-width:430px;display:flex;flex-direction:column;flex:1}
 
-.top{display:flex;align-items:center;gap:6px;margin:10px 0 2px;min-height:46px}
-h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
+/* 三欄：左邊回去、中間標題、右邊紀念章。用 grid 不用 flex——
+   左右兩顆寬度不一樣（「回去」兩個字 vs「12 / 27」），flex 的話標題會歪掉。
+   1fr｜auto｜1fr 讓標題永遠正中間，不管兩邊多寬。 */
+.top{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:6px;
+  margin:10px 0 2px;min-height:46px}
+#homebtn{justify-self:start}
+h1{font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
+/* 紀念章固定在右上角，跟乘乘熱氣球的金幣同一個位置、同一套長相。
+   每個畫面都看得到「蓋到幾張了」，不用先回首頁。 */
+.bookpill{justify-self:end;display:inline-flex;align-items:center;gap:5px;min-height:46px;
+  padding:0 12px 0 9px;border-radius:999px;border:1.5px solid var(--hair);
+  background:var(--surface2);color:var(--muted-s);font-family:var(--zh);font-size:16px;
+  cursor:pointer;touch-action:manipulation}
+.bookpill:active{transform:translateY(1px)}
+.bookpill .bi{flex:none;width:26px;height:26px}
+.bookpill.ph{visibility:hidden}
+/* 有章在等著蓋：整顆亮起來，而且字變深——不能只靠顏色，淡色票面上
+   小小一圈黃邊很容易看不出來。 */
+.bookpill.call{background:var(--sun);border-color:#D9BE7E;color:var(--on-color);font-weight:600}
 /* 回首頁鍵：圓底 + 外框，小孩不讀字但學得會「圓圓的有底色的＝可以按」 */
 .home{min-width:46px;height:46px;border-radius:15px;border:1.5px solid var(--hair);
   background:var(--surface2);color:var(--muted);font-family:var(--zh);font-size:17px;
@@ -100,9 +144,20 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
    而且顏色壓得很低，是「餘光瞄到」的程度，不是動畫表演。
    #v-home 收起來的時候是 display:none，動畫自己就停了，不用管。 */
 @keyframes trainR{from{transform:translateX(-170px)}to{transform:translateX(420px)}}
-@keyframes trainL{from{transform:translateX(420px)}to{transform:translateX(-110px)}}
+@keyframes trainL{from{transform:translateX(420px)}to{transform:translateX(-160px)}}
 .train.near{animation:trainR 34s linear infinite}
-.train.far{animation:trainL 52s linear infinite;animation-delay:-19s}
+.train.mid{animation:trainL 44s linear infinite;animation-delay:-9s}
+.train.far{animation:trainR 58s linear infinite;animation-delay:-31s}
+/* 這三行一定要排在上面那三行「後面」，而且選擇器要一樣長。
+   寫成 .train{animation:none} 放在檔案開頭的話，權重 (0,1,0) 輸給
+   .train.near 的 (0,2,0)，關掉動畫火車照樣在跑——這個坑這份檔案踩過三次了
+   （蓋章動畫、窗外的火車，還有這一次）。停下來還要各停一處，
+   不然三列會全部回到 x=0，疊在左邊那扇窗裡。 */
+@media (prefers-reduced-motion:reduce){
+  .train.near{animation:none;transform:translateX(14px)}
+  .train.mid{animation:none;transform:translateX(150px)}
+  .train.far{animation:none;transform:translateX(286px)}
+}
 /* 背景用 preserveAspectRatio="none" 拉滿整塊。拱會跟著變形，
    但它只是牆上的裝飾，變形之後還是看得出是拱窗；
    用 slice 的話左右兩扇拱窗會被裁掉，那才是真的壞掉。 */
@@ -119,14 +174,32 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
 /* 八個地方。grid 分六欄：一般的佔兩欄（一排三個），
    wide 的佔三欄（一排兩個）。排數不用自己算。 */
 .spots{display:grid;grid-template-columns:repeat(6,1fr);gap:9px;margin-top:12px}
-.spot{grid-column:span 2;display:flex;flex-direction:column;align-items:center;
-  gap:3px;min-height:96px;padding:9px 4px 10px;border-radius:18px 18px 10px 10px;
+/* 每個地方都是一張車票。
+   畫的是台鐵的名片式車票：淡色票面、上緣一條色帶、下緣一道撕線和一個打洞孔。
+   **不是**那種左右挖兩個半圓的活動票券——真的火車票沒有那個，而且挖半圓
+   只能用 mask-composite:intersect，舊一點的 iPad Safari 不支援，整張票會消失。
+   色帶的顏色每張不一樣：小孩還不讀字的時候，先靠顏色認得「哪一張是售票口」。 */
+.spot{grid-column:span 2;position:relative;overflow:hidden;
+  display:flex;flex-direction:column;align-items:center;
+  gap:2px;min-height:106px;padding:15px 4px 17px;border-radius:7px;
   border:2px solid var(--edge);background:var(--surface);
   box-shadow:0 3px 0 var(--track);font:inherit;color:inherit;cursor:pointer;
   -webkit-tap-highlight-color:transparent}
+.spot::before{content:"";position:absolute;top:0;left:0;right:0;height:7px;
+  background:var(--band,var(--oat))}
+/* 撕線：票根要撕下來的那一道 */
+.spot::after{content:"";position:absolute;left:7px;right:7px;bottom:10px;
+  border-top:2px dashed var(--hair)}
+/* 打洞孔。剪票剪過的那一下。 */
+.spot i.pun{position:absolute;right:10px;bottom:5px;width:8px;height:8px;border-radius:50%;
+  background:var(--track);border:1px solid var(--hair)}
 .spot.wide{grid-column:span 3}
 .spot:active{transform:translateY(2px);box-shadow:0 1px 0 var(--track)}
-.spot .si{width:42px;height:42px;flex:none}
+.spot .si{width:38px;height:38px;flex:none}
+/* 每張票的色帶 */
+.b-sky{--band:var(--sky)} .b-sun{--band:var(--sun)} .b-mint{--band:var(--mint)}
+.b-grape{--band:var(--grape)} .b-peach{--band:var(--peach)} .b-tomato{--band:var(--tomato)}
+.b-sage{--band:var(--sage)} .b-oat{--band:var(--oat)}
 .spot b{display:block;font-weight:600;font-size:17px;line-height:1.2;text-align:center}
 /* 13px 的字用 --muted 只有 2.9:1，太淡。小字要用深一階的灰。 */
 .spot b span{display:block;font-weight:400;font-size:13px;color:var(--muted-s);line-height:1.3}
@@ -186,6 +259,20 @@ h1{flex:1;font-size:25px;margin:0;text-align:center;letter-spacing:.5px}
   color:var(--muted-s);min-width:22px;text-align:right}
 .booklist li{display:flex;align-items:center;gap:11px;padding:12px 14px;border-radius:20px;
   background:var(--surface);border:1.5px solid var(--hair);text-align:left}
+/* 蓋好的章點得開，看那一站的兩句話。
+   小孩不會知道「這一列可以點」，所以右邊要掛一個看得出來會開合的小三角形。
+   整列就是按鈕，不要只讓那顆章可以點——54 像素的圓在手指底下還是太小。 */
+.booklist li.got{display:block;padding:0}
+.booklist .stampbtn::after{content:"";flex:none;width:0;height:0;margin-left:2px;
+  border:5px solid transparent;border-top-color:var(--muted);transform:translateY(3px);
+  transition:transform .18s ease}
+.booklist li.pend .stampbtn::after{display:none}
+.booklist li.got.open .stampbtn::after{transform:rotate(180deg) translateY(2px)}
+/* 左內距要讓字排在章的右邊，跟上面那一行對齊：14 + 54 的章 + 11 的間距 = 79 */
+.booklist .about{margin:0;padding:0 16px 14px 79px;font-size:16px;line-height:1.6;
+  color:var(--muted-s);display:none}
+.booklist li.got.open .about{display:block}
+@media (prefers-reduced-motion:reduce){.booklist .stampbtn::after{transition:none}}
 .booklist li.off{background:none;border-style:dashed;border-color:var(--edge)}
 .booklist .mark{flex:none;width:54px;height:54px}
 .booklist .nm{display:block;font-size:19px;line-height:1.25}
@@ -260,6 +347,28 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
   margin:0 0 14px}
 .gotstamp .mark{flex:none;width:46px;height:46px}
 
+/* 車票。題目印在票上，不是印在一塊灰底的面板上——
+   「要搭幾點的車」本來就是從票上讀來的，印在票上才看得懂是在問什麼。
+   造型跟首頁那幾張票一樣：色帶、撕線、打洞孔。 */
+.ticket{position:relative;overflow:hidden;background:var(--surface);
+  border:2px solid var(--edge);border-radius:7px;box-shadow:0 3px 0 var(--track);
+  padding:14px 14px 13px;margin-bottom:9px;text-align:left}
+.ticket::before{content:"";position:absolute;top:0;left:0;right:0;height:7px;background:var(--sun)}
+.ticket .kind{font-size:15px;color:var(--muted-s)}
+.ticket .to{font-size:20px;font-weight:600;margin-left:6px}
+.ticket .row{display:flex;align-items:flex-end;gap:20px;margin-top:3px}
+.ticket .cell .ttl{display:block;font-size:14px;color:var(--muted-s)}
+.ticket .cell .big{font-family:var(--num);font-weight:700;font-size:29px;color:var(--on-color)}
+.ticket .cell .big i{font-family:var(--zh);font-style:normal;font-weight:400;font-size:17px;
+  color:var(--muted);margin:0 2px}
+.ticket i.pun{position:absolute;right:11px;bottom:10px;width:9px;height:9px;border-radius:50%;
+  background:var(--track);border:1px solid var(--hair)}
+/* 趕火車的鐘跟經過時間一樣，是用來讀的，縮小一點讓選項進得了第一屏。
+   撥的那一題例外——要撥的鐘不能太小。 */
+#v-rush #clockhost{max-width:252px;margin:0 auto}
+#v-rush.turn #clockhost{max-width:330px}
+#v-rush .choices{margin-top:8px}
+
 /* 看鐘選時間的四個選項 */
 /* 經過時間：時刻表／「幾點開」／「烤幾分鐘」這塊資訊 */
 .info{background:var(--surface2);border:1.5px solid var(--hair);border-radius:20px;
@@ -326,12 +435,172 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
 <div id="sky"></div>
 <div id="orb"></div>
 
+<!-- ---------- 五種火車 ----------
+     整份文件只定義一次，背景層（#rails）和大廳窗外都用 <use> 取用。
+     每一種都是 3～4 節，車身一律畫在 y=12..35、輪子在 y≈37，
+     所以換車種只要換 href，位置和大小都不用重算。
+     顏色全部壓得很淡：這是背景，不是插圖。 -->
+<svg id="trainsym" aria-hidden="true" focusable="false"
+     style="position:absolute;width:0;height:0;overflow:hidden">
+<defs>
+  <!-- 自強號：流線車頭，橘色腰帶，四節 -->
+  <symbol id="tr-tc" viewBox="0 0 200 44">
+    <g class="cars" fill="#FDF8EC" stroke="#C3B49C" stroke-width="2" stroke-linejoin="round">
+      <path d="M8 34 V23 q0-11 14-11 h46 v22 z"/>
+      <rect x="72" y="12" width="40" height="22" rx="4"/>
+      <rect x="116" y="12" width="40" height="22" rx="4"/>
+      <rect x="160" y="12" width="34" height="22" rx="4"/>
+    </g>
+    <g fill="#E2A878">
+      <rect x="12" y="26" width="56" height="3.2"/><rect x="74" y="26" width="36" height="3.2"/>
+      <rect x="118" y="26" width="36" height="3.2"/><rect x="162" y="26" width="30" height="3.2"/>
+    </g>
+    <g fill="#DCE8F0">
+      <rect x="24" y="17" width="16" height="7" rx="2"/><rect x="46" y="17" width="18" height="7" rx="2"/>
+      <rect x="78" y="17" width="13" height="7" rx="2"/><rect x="95" y="17" width="13" height="7" rx="2"/>
+      <rect x="122" y="17" width="13" height="7" rx="2"/><rect x="139" y="17" width="13" height="7" rx="2"/>
+      <rect x="166" y="17" width="12" height="7" rx="2"/><rect x="182" y="17" width="9" height="7" rx="2"/>
+    </g>
+    <g fill="#A89B86">
+      <circle cx="22" cy="37" r="3.2"/><circle cx="58" cy="37" r="3.2"/>
+      <circle cx="80" cy="37" r="3.2"/><circle cx="104" cy="37" r="3.2"/>
+      <circle cx="124" cy="37" r="3.2"/><circle cx="148" cy="37" r="3.2"/>
+      <circle cx="168" cy="37" r="3.2"/><circle cx="186" cy="37" r="3.2"/>
+    </g>
+  </symbol>
+
+  <!-- 區間車：方方的車頭，藍色腰帶，大窗，四節 -->
+  <symbol id="tr-lo" viewBox="0 0 190 44">
+    <g class="cars" fill="#FBFDFE" stroke="#A8BCC9" stroke-width="2" stroke-linejoin="round">
+      <rect x="6" y="12" width="42" height="23" rx="5"/>
+      <rect x="52" y="12" width="42" height="23" rx="5"/>
+      <rect x="98" y="12" width="42" height="23" rx="5"/>
+      <rect x="144" y="12" width="40" height="23" rx="5"/>
+    </g>
+    <g fill="#7FA0B6">
+      <rect x="8" y="26" width="38" height="3.4"/><rect x="54" y="26" width="38" height="3.4"/>
+      <rect x="100" y="26" width="38" height="3.4"/><rect x="146" y="26" width="36" height="3.4"/>
+    </g>
+    <g fill="#DCE8F0">
+      <rect x="11" y="16" width="14" height="8" rx="2"/><rect x="29" y="16" width="14" height="8" rx="2"/>
+      <rect x="57" y="16" width="14" height="8" rx="2"/><rect x="75" y="16" width="14" height="8" rx="2"/>
+      <rect x="103" y="16" width="14" height="8" rx="2"/><rect x="121" y="16" width="14" height="8" rx="2"/>
+      <rect x="149" y="16" width="14" height="8" rx="2"/><rect x="167" y="16" width="12" height="8" rx="2"/>
+    </g>
+    <g fill="#9FB0BC">
+      <circle cx="16" cy="38" r="3.2"/><circle cx="38" cy="38" r="3.2"/>
+      <circle cx="62" cy="38" r="3.2"/><circle cx="84" cy="38" r="3.2"/>
+      <circle cx="108" cy="38" r="3.2"/><circle cx="130" cy="38" r="3.2"/>
+      <circle cx="154" cy="38" r="3.2"/><circle cx="174" cy="38" r="3.2"/>
+    </g>
+  </symbol>
+
+  <!-- 藍皮普快：深一點的藍車身，一條米色腰線，三節 -->
+  <symbol id="tr-bl" viewBox="0 0 150 44">
+    <g class="cars" fill="#AEC6D6" stroke="#7E9BAE" stroke-width="2" stroke-linejoin="round">
+      <rect x="6" y="13" width="44" height="22" rx="3"/>
+      <rect x="54" y="13" width="44" height="22" rx="3"/>
+      <rect x="102" y="13" width="42" height="22" rx="3"/>
+    </g>
+    <g fill="#F6EFE0">
+      <rect x="8" y="19" width="40" height="3"/><rect x="56" y="19" width="40" height="3"/>
+      <rect x="104" y="19" width="38" height="3"/>
+    </g>
+    <g fill="#EAF2F7">
+      <rect x="11" y="23" width="11" height="7" rx="1.6"/><rect x="25" y="23" width="11" height="7" rx="1.6"/>
+      <rect x="39" y="23" width="8" height="7" rx="1.6"/>
+      <rect x="59" y="23" width="11" height="7" rx="1.6"/><rect x="73" y="23" width="11" height="7" rx="1.6"/>
+      <rect x="87" y="23" width="8" height="7" rx="1.6"/>
+      <rect x="107" y="23" width="11" height="7" rx="1.6"/><rect x="121" y="23" width="11" height="7" rx="1.6"/>
+    </g>
+    <g fill="#8A99A4">
+      <circle cx="16" cy="37" r="3"/><circle cx="40" cy="37" r="3"/>
+      <circle cx="64" cy="37" r="3"/><circle cx="88" cy="37" r="3"/>
+      <circle cx="112" cy="37" r="3"/><circle cx="134" cy="37" r="3"/>
+    </g>
+  </symbol>
+
+  <!-- 蒸汽火車：鍋爐、駕駛室、煙囪，後面掛三節客車。
+       viewBox 的上緣留到 -10，煙才有地方冒。 -->
+  <symbol id="tr-st" viewBox="0 -10 200 54">
+    <g fill="#CFC6B6" opacity=".7">
+      <circle cx="22" cy="-1" r="4.4"/><circle cx="31" cy="-6" r="3.4"/><circle cx="39" cy="-9" r="2.6"/>
+    </g>
+    <g fill="#9AA4AC" stroke="#6F7A83" stroke-width="2" stroke-linejoin="round">
+      <rect x="15" y="4" width="10" height="9" rx="1.6"/>
+    </g>
+    <g class="cars" stroke-width="2" stroke-linejoin="round">
+      <path d="M6 34 V17 q0-4 4-4 h28 V8 q0-2 2-2 h14 q2 0 2 2 v26 z" fill="#9AA4AC" stroke="#6F7A83"/>
+      <rect x="62" y="14" width="42" height="20" rx="3" fill="#D9CEB9" stroke="#B3A488"/>
+      <rect x="108" y="14" width="42" height="20" rx="3" fill="#D9CEB9" stroke="#B3A488"/>
+      <rect x="154" y="14" width="40" height="20" rx="3" fill="#D9CEB9" stroke="#B3A488"/>
+    </g>
+    <g fill="#DCE8F0"><rect x="41" y="11" width="12" height="8" rx="2"/></g>
+    <g fill="#F3ECDC">
+      <rect x="67" y="18" width="12" height="7" rx="1.8"/><rect x="83" y="18" width="12" height="7" rx="1.8"/>
+      <rect x="113" y="18" width="12" height="7" rx="1.8"/><rect x="129" y="18" width="12" height="7" rx="1.8"/>
+      <rect x="159" y="18" width="12" height="7" rx="1.8"/><rect x="175" y="18" width="11" height="7" rx="1.8"/>
+    </g>
+    <g fill="#7E8891">
+      <circle cx="17" cy="36" r="4.4"/><circle cx="31" cy="36" r="4.4"/><circle cx="46" cy="36" r="4.4"/>
+    </g>
+    <g fill="#A89B86">
+      <circle cx="70" cy="37" r="3"/><circle cx="96" cy="37" r="3"/>
+      <circle cx="116" cy="37" r="3"/><circle cx="142" cy="37" r="3"/>
+      <circle cx="162" cy="37" r="3"/><circle cx="186" cy="37" r="3"/>
+    </g>
+  </symbol>
+
+  <!-- 高鐵：長長的尖鼻子，一條橘線，四節 -->
+  <symbol id="tr-hs" viewBox="0 0 210 44">
+    <g class="cars" fill="#FFFDF5" stroke="#C3B49C" stroke-width="2" stroke-linejoin="round">
+      <path d="M6 34 q28-22 58-22 h22 v22 z"/>
+      <rect x="88" y="12" width="40" height="22" rx="5"/>
+      <rect x="132" y="12" width="40" height="22" rx="5"/>
+      <rect x="176" y="12" width="30" height="22" rx="5"/>
+    </g>
+    <g fill="#E2A878">
+      <rect x="22" y="27" width="62" height="3"/><rect x="90" y="27" width="36" height="3"/>
+      <rect x="134" y="27" width="36" height="3"/><rect x="178" y="27" width="26" height="3"/>
+    </g>
+    <g fill="#C4D4DE">
+      <rect x="40" y="18" width="44" height="6" rx="3"/><rect x="92" y="18" width="32" height="6" rx="3"/>
+      <rect x="136" y="18" width="32" height="6" rx="3"/><rect x="180" y="18" width="22" height="6" rx="3"/>
+    </g>
+    <g fill="#A89B86">
+      <circle cx="36" cy="37" r="3"/><circle cx="74" cy="37" r="3"/>
+      <circle cx="96" cy="37" r="3"/><circle cx="120" cy="37" r="3"/>
+      <circle cx="140" cy="37" r="3"/><circle cx="164" cy="37" r="3"/>
+      <circle cx="182" cy="37" r="3"/><circle cx="200" cy="37" r="3"/>
+    </g>
+  </symbol>
+</defs>
+</svg>
+
+<!-- 背景那一層。五種車各跑一列，高度、速度、方向都不一樣。 -->
+<div id="rails" aria-hidden="true">
+  <svg class="tr tr1" viewBox="0 0 200 44"><use href="#tr-tc" xlink:href="#tr-tc"/></svg>
+  <svg class="tr tr2" viewBox="0 0 190 44"><use href="#tr-lo" xlink:href="#tr-lo"/></svg>
+  <svg class="tr tr3" viewBox="0 0 150 44"><use href="#tr-bl" xlink:href="#tr-bl"/></svg>
+  <svg class="tr tr4" viewBox="0 -10 200 54"><use href="#tr-st" xlink:href="#tr-st"/></svg>
+  <svg class="tr tr5" viewBox="0 0 210 44"><use href="#tr-hs" xlink:href="#tr-hs"/></svg>
+</div>
+
 
 <div class="wrap">
   <div class="top">
     <button class="home ph" id="homebtn" data-act="home">回去</button>
     <h1 id="title">時鐘遊戲</h1>
-    <span class="home ph" aria-hidden="true"></span>
+    <button class="bookpill" id="bookbtn" data-go="book" aria-label="紀念章台">
+      <svg class="bi" viewBox="0 0 32 32" aria-hidden="true">
+        <rect x="3" y="20" width="26" height="9" rx="2.5" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
+        <g transform="rotate(-9 17 11)">
+          <rect x="12" y="3" width="10" height="9" rx="2.4" fill="#E0D4C2" stroke="#8A7660" stroke-width="2"/>
+          <rect x="14.5" y="12" width="5" height="3.4" fill="#8A7660"/>
+          <rect x="10" y="15" width="14" height="5.6" rx="1.8" fill="#C98357" stroke="#9A6440" stroke-width="2"/>
+        </g>
+      </svg><span id="bookn">蓋章</span>
+    </button>
   </div>
 
   <!-- ============ 首頁 ============ -->
@@ -355,44 +624,16 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
             <path d="M266 196 v-46 a56 56 0 0 1 112 0 v46 z"/>
           </clipPath>
         </defs>
-        <!-- 窗外。兩扇窗共用一個 clip：車從左邊那扇滑出去、消失在牆後面，
-             再從右邊那扇出現，看起來就是同一列車經過整座站房。 -->
+        <!-- 窗外。三扇…不，兩扇窗共用一個 clip：車從左邊那扇滑出去、
+             消失在牆後面，再從右邊那扇出現，看起來就是同一列車經過整座站房。
+             三條軌道由遠到近，車也由小到大——這三列和背景那一層是同一套車。 -->
         <g clip-path="url(#hallwin)">
-          <path d="M0 147 h400" stroke="#E3D9C7" stroke-width="2"/>
-          <path d="M0 177 h400" stroke="#DDD2BD" stroke-width="2.4"/>
-          <!-- 遠的那一列：小、淡、往左開 -->
-          <g class="train far">
-            <g fill="#D9CEB9">
-              <rect x="0" y="131" width="38" height="16" rx="6"/>
-              <rect x="42" y="131" width="38" height="16" rx="6"/>
-            </g>
-            <g fill="#F3ECDC">
-              <rect x="5" y="135" width="8" height="6" rx="2"/>
-              <rect x="17" y="135" width="8" height="6" rx="2"/>
-              <rect x="47" y="135" width="8" height="6" rx="2"/>
-              <rect x="59" y="135" width="8" height="6" rx="2"/>
-            </g>
-          </g>
-          <!-- 近的那一列：大、深一點、往右開 -->
-          <g class="train near">
-            <g fill="#CCBEA5">
-              <rect x="0" y="154" width="46" height="23" rx="8"/>
-              <rect x="50" y="154" width="46" height="23" rx="8"/>
-              <rect x="100" y="152" width="50" height="25" rx="10"/>
-            </g>
-            <g fill="#F3ECDC">
-              <rect x="6" y="159" width="11" height="8" rx="2"/>
-              <rect x="22" y="159" width="11" height="8" rx="2"/>
-              <rect x="56" y="159" width="11" height="8" rx="2"/>
-              <rect x="72" y="159" width="11" height="8" rx="2"/>
-              <rect x="124" y="158" width="18" height="9" rx="3"/>
-            </g>
-            <g fill="#B3A488">
-              <circle cx="12" cy="178" r="3.4"/><circle cx="36" cy="178" r="3.4"/>
-              <circle cx="62" cy="178" r="3.4"/><circle cx="86" cy="178" r="3.4"/>
-              <circle cx="112" cy="178" r="3.4"/><circle cx="138" cy="178" r="3.4"/>
-            </g>
-          </g>
+          <path d="M0 138 h400" stroke="#E6DDCC" stroke-width="2"/>
+          <use class="train far" href="#tr-st" xlink:href="#tr-st" x="0" y="112" width="104" height="28"/>
+          <path d="M0 163 h400" stroke="#E0D6C3" stroke-width="2.2"/>
+          <use class="train mid" href="#tr-tc" xlink:href="#tr-tc" x="0" y="136" width="122" height="27"/>
+          <path d="M0 192 h400" stroke="#D8CDB8" stroke-width="2.6"/>
+          <use class="train near" href="#tr-lo" xlink:href="#tr-lo" x="0" y="158" width="148" height="34"/>
         </g>
         <g stroke="#D5C8B2" stroke-width="2" fill="none">
           <path d="M78 104 v92 M22 150 h112 M50 112 v84 M106 112 v84"/>
@@ -412,7 +653,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
       </div>
       <div id="place" aria-hidden="true"></div>
       <div class="spots">
-      <button class="spot" data-go="set"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+      <button class="spot b-sun" data-go="set"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
         <rect x="6" y="8" width="48" height="44" rx="6" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
         <path d="M17 32 v-6 a13 13 0 0 1 26 0 v6 z" fill="#E6EFF5" stroke="#8FAEC2" stroke-width="2"
               stroke-linejoin="round"/>
@@ -424,7 +665,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
           <path d="M26 44 h12" stroke="#B08E4A" stroke-width="2.2" stroke-linecap="round"/>
         </g>
       </svg><b>售票口<span>撥鐘買票</span></b></button>
-      <button class="spot" data-go="read"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+      <button class="spot b-sky" data-go="read"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
         <rect x="5" y="7" width="50" height="35" rx="4" fill="#FFFDF5" stroke="#DED3C0" stroke-width="2.2"/>
         <path d="M5 16 h50" stroke="#DED3C0" stroke-width="1.8"/>
         <circle cx="12" cy="11.5" r="3" fill="none" stroke="#C98357" stroke-width="1.5"/>
@@ -433,7 +674,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
         <path d="M29 23 h19 M29 30 h13 M29 37 h16" stroke="#B9A98F" stroke-width="2.4" stroke-linecap="round"/>
         <path d="M18 42 v10 M42 42 v10" stroke="#8A7660" stroke-width="3.4" stroke-linecap="round"/>
       </svg><b>時刻表<span>讀鐘找車</span></b></button>
-      <button class="spot" data-go="quest"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+      <button class="spot b-grape" data-go="quest"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
         <path d="M30 29 v-8" stroke="#8A7660" stroke-width="3" stroke-linecap="round"/>
         <circle cx="30" cy="14" r="8.5" fill="#BDD6E6" stroke="#7FA0B6" stroke-width="2"/>
         <circle cx="30" cy="10.5" r="1.5" fill="#3A6B86"/>
@@ -445,7 +686,20 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
         <path d="M36 40 l3 3 l5 -6" stroke="#C98357" stroke-width="2" fill="none"
               stroke-linecap="round" stroke-linejoin="round"/>
       </svg><b>服務台<span>拿尋寶圖</span></b></button>
-      <button class="spot wide" data-go="pair"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+      <button class="spot b-tomato wide" data-go="rush"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+        <rect x="4" y="18" width="16" height="36" rx="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
+        <rect x="40" y="18" width="16" height="36" rx="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
+        <rect x="7" y="22" width="10" height="5" rx="2" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.4"/>
+        <rect x="43" y="22" width="10" height="5" rx="2" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.4"/>
+        <g transform="rotate(-8 30 13)">
+          <rect x="19" y="5" width="23" height="14" rx="2.5" fill="#FBE6B8" stroke="#D9BE7E" stroke-width="1.8"/>
+          <circle cx="37" cy="12" r="2.3" fill="#FFFDF5" stroke="#D9BE7E" stroke-width="1.2"/>
+          <path d="M23 10 h9 M23 15 h6" stroke="#B08E4A" stroke-width="1.8" stroke-linecap="round"/>
+        </g>
+        <path d="M25 36 h10 M31 32 l5 4 l-5 4" stroke="#7FA0B6" stroke-width="2.8" fill="none"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg><b>剪票口<span>趕火車</span></b></button>
+      <button class="spot b-mint wide" data-go="pair"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
         <rect x="7" y="6" width="46" height="48" rx="5" fill="#FBF5E8" stroke="#DED3C0" stroke-width="2.2"/>
         <g fill="#FFFDF5" stroke="#E4DAC8" stroke-width="1.7">
           <rect x="11" y="10" width="17" height="13" rx="2"/>
@@ -462,17 +716,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
         <circle cx="40.5" cy="33.5" r="5" fill="#FFFDF5" stroke="#9FBACB" stroke-width="1.5"/>
         <path d="M40.5 33.5 v-3 M40.5 33.5 l2.6 1.4" stroke="#5B8AAC" stroke-width="1.5" stroke-linecap="round"/>
       </svg><b>置物櫃<span>翻牌配對</span></b></button>
-      <button class="spot wide" data-go="book"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
-        <rect x="5" y="36" width="50" height="18" rx="4" fill="#E0D4C2" stroke="#B9A98F" stroke-width="2"/>
-        <rect x="9" y="40" width="18" height="10" rx="2" fill="#FBF5E8" stroke="#C9BBA2" stroke-width="1.6"/>
-        <circle cx="18" cy="45" r="3.2" fill="none" stroke="#C98357" stroke-width="1.6"/>
-        <g transform="rotate(-10 40 22)">
-          <rect x="33" y="8" width="14" height="13" rx="3" fill="#E0D4C2" stroke="#8A7660" stroke-width="2"/>
-          <rect x="36" y="21" width="8" height="5" fill="#8A7660"/>
-          <rect x="31" y="26" width="18" height="8" rx="2" fill="#C98357" stroke="#9A6440" stroke-width="2"/>
-        </g>
-      </svg><b>紀念章台<span id="bookn">蓋章</span></b></button>
-      <button class="spot" data-go="day"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+      <button class="spot b-peach" data-go="day"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
         <path d="M8 44 h44 M8 36 h44" stroke="#8A7660" stroke-width="4" stroke-linecap="round"/>
         <path d="M12 44 v10 M48 44 v10" stroke="#8A7660" stroke-width="3.4" stroke-linecap="round"/>
         <circle cx="30" cy="22" r="10" fill="#EFE3CF" stroke="#B9A98F" stroke-width="2.2"/>
@@ -482,7 +726,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
         <circle cx="26" cy="20" r="1.6" fill="#4A5862"/><circle cx="34" cy="20" r="1.6" fill="#4A5862"/>
         <ellipse cx="30" cy="24.5" rx="1.9" ry="1.4" fill="#4A5862"/>
       </svg><b>候車室<span>小熊一天</span></b></button>
-      <button class="spot" data-go="station"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+      <button class="spot b-sage" data-go="station"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
         <path d="M4 13 h52" stroke="#8A7660" stroke-width="5" stroke-linecap="round"/>
         <path d="M14 15 v18 M46 15 v18" stroke="#8A7660" stroke-width="3.2" stroke-linecap="round"/>
         <rect x="4" y="33" width="52" height="11" fill="#E0D4C2" stroke="#B9A98F" stroke-width="1.8"/>
@@ -492,7 +736,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
         <circle cx="30" cy="23" r="7" fill="#FFFDF5" stroke="#B9A98F" stroke-width="1.8"/>
         <path d="M30 23 v-4 M30 23 l3 1.6" stroke="#5E6A74" stroke-width="1.7" stroke-linecap="round"/>
       </svg><b>月台<span>兔子搭車</span></b></button>
-      <button class="spot" data-go="market"><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
+      <button class="spot b-oat" data-go="market"><i class="pun"></i><svg class="si" viewBox="0 0 60 60" aria-hidden="true">
         <path d="M11 54 v-27 a19 19 0 0 1 38 0 v27 z" fill="#FBE6B8" stroke="#D9BE7E"
               stroke-width="2.2" stroke-linejoin="round"/>
         <path d="M17 54 v-25 a13 13 0 0 1 26 0 v25 z" fill="#FDF4DF" stroke="#E6D3A6" stroke-width="1.6"/>
@@ -521,18 +765,7 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
     </div>
     <div id="slot-clock-set"></div>
     <div id="slot-note-set"></div>
-    <div class="tune">
-      <div class="tunegrp hgrp" id="hgrp">
-        <button class="step" data-act="h-" aria-label="短針往回一格">−</button>
-        <span class="lab">短針</span>
-        <button class="step" data-act="h+" aria-label="短針往前一格">＋</button>
-      </div>
-      <div class="tunegrp mgrp on" id="mgrp">
-        <button class="step" data-act="m-" aria-label="長針往回一格">−</button>
-        <span class="lab">長針</span>
-        <button class="step" data-act="m+" aria-label="長針往前一格">＋</button>
-      </div>
-    </div>
+    <div id="slot-tune-set"></div>
     <div class="acts">
       <button class="btn ghost" id="hintbtn" data-act="hint">給我提示</button>
       <button class="btn go" id="gobtn" data-act="go">好了</button>
@@ -566,6 +799,27 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
     <div class="acts">
       <button class="btn" id="ghintbtn" data-act="hint">給我提示</button>
       <button class="btn go hide" id="gnextbtn" data-act="next">下一題</button>
+    </div>
+  </div>
+
+  <!-- ============ 剪票口：趕火車 ============ -->
+  <!-- 兩種問法輪流出：A 看鐘＋票上的開車時間，算還有幾分鐘（選的）；
+       B 票上寫開車時間和「還有幾分鐘」，把鐘撥到現在幾點（撥的）。
+       同一件事正著問一次、反著問一次，而且一題用選的、一題用撥的。 -->
+  <div id="v-rush" class="hide">
+    <div class="ask">
+      <span class="count" id="ucount"></span>
+      <span class="lead" id="ulead"></span>
+    </div>
+    <div class="ticket" id="uticket"></div>
+    <div id="slot-clock-rush"></div>
+    <div id="slot-note-rush"></div>
+    <div id="slot-tune-rush"></div>
+    <div class="choices" id="uchoices"></div>
+    <div class="acts">
+      <button class="btn ghost" id="uhintbtn" data-act="hint">給我提示</button>
+      <button class="btn go" id="ugobtn" data-act="go">好了</button>
+      <button class="btn go hide" id="unextbtn" data-act="next">下一題</button>
     </div>
   </div>
 
@@ -655,6 +909,18 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
       <circle cx="100" cy="100" r="2.6" fill="#5E6A74"/>
     </svg>
   </div>
+  <div class="tune" id="tune">
+    <div class="tunegrp hgrp" id="hgrp">
+      <button class="step" data-act="h-" aria-label="短針往回一格">−</button>
+      <span class="lab">短針</span>
+      <button class="step" data-act="h+" aria-label="短針往前一格">＋</button>
+    </div>
+    <div class="tunegrp mgrp on" id="mgrp">
+      <button class="step" data-act="m-" aria-label="長針往回一格">−</button>
+      <span class="lab">長針</span>
+      <button class="step" data-act="m+" aria-label="長針往前一格">＋</button>
+    </div>
+  </div>
   <p class="note" id="note"></p>
   <div id="scene" class="scene hide">
     <span id="sceneart"></span>
@@ -695,30 +961,30 @@ svg.clock{width:min(100%,356px);height:auto;display:block;touch-action:none;user
    land/house 是風景的配方，不是一張一張手畫的圖（見 sceneFor）。
    七個有手繪特例的站列在 PLACE 裡，會蓋過配方。 */
 var LOOP = [
-  {id:'taipei',    n:'臺北車站', abs: 380, land:'city', house:'high'},
-  {id:'banqiao',   n:'板橋車站', abs: 410, land:'city', house:'high'},
-  {id:'taoyuan',   n:'桃園車站', abs: 435, land:'city', house:'conc', trim:'crate'},
-  {id:'hsinchu',   n:'新竹車站', abs: 465, land:'city', house:'old', trim:'tree'},
-  {id:'zhunan',    n:'竹南車站', abs: 490, land:'hill', house:'conc', trim:'tree'},
-  {id:'miaoli',    n:'苗栗車站', abs: 515, land:'hill', house:'conc', trim:'light'},
+  {id:'taipei',    n:'臺北車站', abs: 380, land:'city', house:'high', fast:1},
+  {id:'banqiao',   n:'板橋車站', abs: 410, land:'city', house:'high', fast:1},
+  {id:'taoyuan',   n:'桃園車站', abs: 435, land:'city', house:'conc', trim:'crate', fast:1},
+  {id:'hsinchu',   n:'新竹車站', abs: 465, land:'city', house:'old', trim:'tree', fast:1},
+  {id:'zhunan',    n:'竹南車站', abs: 490, land:'hill', house:'conc', trim:'tree', fast:1},
+  {id:'miaoli',    n:'苗栗車站', abs: 515, land:'hill', house:'conc', trim:'light', fast:1},
   {id:'sanyi',     n:'三義車站', abs: 545, land:'mount',house:'wood', trim:'tree'},
-  {id:'taichung',  n:'臺中車站', abs: 570, land:'city', house:'high'},
+  {id:'taichung',  n:'臺中車站', abs: 570, land:'city', house:'high', fast:1},
   {id:'chenggong', n:'成功車站', abs: 595, land:'field',house:'conc', trim:'rice'},
   {id:'zhuifen',   n:'追分車站', abs: 620, land:'field',house:'wood'},
-  {id:'changhua',  n:'彰化車站', abs: 645, land:'city', house:'conc', trim:'light'},
+  {id:'changhua',  n:'彰化車站', abs: 645, land:'city', house:'conc', trim:'light', fast:1},
   {id:'ershui',    n:'二水車站', abs: 670, land:'field',house:'wood', trim:'rice'},
   {id:'jiji',      n:'集集車站', abs: 700, land:'mount',house:'wood'},
-  {id:'douliu',    n:'斗六車站', abs: 725, land:'field',house:'conc', trim:'rice'},
-  {id:'chiayi',    n:'嘉義車站', abs: 755, land:'city', house:'old', trim:'palm'},
-  {id:'tainan',    n:'臺南車站', abs: 780, land:'city', house:'old', trim:'palm'},
+  {id:'douliu',    n:'斗六車站', abs: 725, land:'field',house:'conc', trim:'rice', fast:1},
+  {id:'chiayi',    n:'嘉義車站', abs: 755, land:'city', house:'old', trim:'palm', fast:1},
+  {id:'tainan',    n:'臺南車站', abs: 780, land:'city', house:'old', trim:'palm', fast:1},
   {id:'baoan',     n:'保安車站', abs: 800, land:'field',house:'wood'},
-  {id:'kaohsiung', n:'高雄車站', abs: 830, land:'city', house:'high', trim:'palm'},
-  {id:'pingtung',  n:'屏東車站', abs: 855, land:'field',house:'high', trim:'palm'},
-  {id:'fangliao',  n:'枋寮車站', abs: 885, land:'coast',house:'conc', trim:'palm'},
-  {id:'duoliang',  n:'多良車站', abs: 915, land:'sea',  house:'plat'},
-  {id:'taitung',   n:'臺東車站', abs: 940, land:'field',house:'conc', trim:'palm'},
+  {id:'kaohsiung', n:'高雄車站', abs: 830, land:'city', house:'high', trim:'palm', fast:1},
+  {id:'pingtung',  n:'屏東車站', abs: 855, land:'field',house:'high', trim:'palm', fast:1},
+  {id:'fangliao',  n:'枋寮車站', abs: 885, land:'coast',house:'conc', trim:'palm', fast:1},
+  {id:'duoliang',  n:'多良車站', abs: 915, land:'sea',  house:'plat', closed:1},
+  {id:'taitung',   n:'臺東車站', abs: 940, land:'field',house:'conc', trim:'palm', fast:1},
   {id:'chihshang', n:'池上車站', abs: 970, land:'field',house:'wood', trim:'rice'},
-  {id:'hualien',   n:'花蓮車站', abs:1000, land:'mount',house:'conc', trim:'tree'},
+  {id:'hualien',   n:'花蓮車站', abs:1000, land:'mount',house:'conc', trim:'tree', fast:1},
   {id:'dongshan',  n:'冬山車站', abs:1030, land:'field',house:'arch'},
   {id:'shifen',    n:'十分車站', abs:1055, land:'mount',house:'plat'},
   {id:'jingtong',  n:'菁桐車站', abs:1080, land:'mount',house:'wood'}
@@ -732,16 +998,65 @@ var STAMP = {}, STAMPS = [];
     STAMPS.push(st.id);
   }
 })();
+/* ---------- 每一站兩句話 ----------
+   蓋到章之後，在紀念章台點那一枚就看得到。
+   三條規矩：
+   1. **只寫查得到的事實**。每一條都對過維基百科的條目，不是憑印象寫的。
+      「很漂亮」「很有名」不是知識，不要寫。
+   2. **兩句是上限，不是目標**。這是給小二小三看的，第三句就沒人讀了。
+   3. 盡量跟「火車」有關。這是鐵路章冊，不是旅遊手冊。 */
+var ABOUT = {
+  taipei:   '全臺灣最多人進出的車站，台鐵、高鐵和捷運都藏在地底下。想去哪裡，幾乎都從這裡出發。',
+  banqiao:  '台鐵、高鐵和兩條捷運都在這裡換車。有的月台在地下，有的架在高架橋上。',
+  taoyuan:  '進出人數僅次於臺北車站，是北部最忙的車站之一。鐵路正在往地下搬，現在的站房是暫時的。',
+  hsinchu:  '一九一三年蓋好，是臺灣還在用的車站裡最老的一棟。陡陡的屋頂配上厚厚的紅磚牆，是國定古蹟。',
+  zhunan:   '從這裡開始，往南的鐵路分成山線和海線兩條。火車要先決定走哪一邊。',
+  miaoli:   '車站旁邊是火車頭園區，停著好幾輛退休的老火車頭。那是臺灣第一座鐵路車輛展示館。',
+  sanyi:    '舊山線從這裡進山，是西部幹線最高的一段。火車要一路爬坡才上得來。',
+  taichung: '新站房的屋頂像蝴蝶張開翅膀，有十二層樓那麼高。旁邊留著一百多年前的紅磚舊站房。',
+  chenggong:'從追分搭車，下一站就是成功。車票上寫著「追分成功」，考試前很多人特地來買一張。',
+  zhuifen:  '木頭蓋的小站，是海線少數留到現在的老站房。「追分」是日文「分岔路」的意思。',
+  changhua: '車站北邊有一座扇形車庫，是全臺灣唯一還在用的。火車開上轉盤，轉個身就換好方向。',
+  ershui:   '集集線從這裡分出去，往南投的山裡走。在這裡可以換小火車去集集。',
+  jiji:     '木頭蓋的站房，是集集線上最多人造訪的車站。九二一地震倒了以後，照原來的樣子重新蓋回來。',
+  douliu:   '雲林縣政府就在附近，是雲林最熱鬧的車站。高鐵的雲林站不在這裡，要再搭接駁車去虎尾。',
+  chiayi:   '阿里山的森林小火車從這裡出發，軌道比台鐵的窄很多。兩種寬度的火車停在同一個車站裡。',
+  tainan:   '一九三六年蓋的站房，樓上以前真的開過一間旅館。現在火車改走地底下，舊站房留下來當古蹟。',
+  baoan:    '木頭蓋的小站。把「保安」兩個字放進「永康」中間，就變成「永保安康」，很多人特地來買一張。',
+  kaohsiung:'帝冠式的舊站房太捨不得拆，整棟被搬走過，後來又搬回原來的位置。現在的月台在地底下。',
+  pingtung: '屏東縣最大的車站，月台架在半空中。往南的火車從這裡繼續開。',
+  fangliao: '屏東線到這裡結束，南迴線從這裡開始。要去臺東的火車，接下來就要一直鑽山洞。',
+  duoliang: '月台外面就是太平洋。火車現在不停這一站了，只能走樓梯上去看海。',
+  taitung:  '南迴線和臺東線在這裡交會，東部往南往北都靠它。車站離市區有一段路，下車還要再轉車。',
+  chihshang:'車站外面是一大片稻田，秋天會整片變成金黃色。池上便當就是從這個小站的月台上賣起來的。',
+  hualien:  '東部最大的車站，北迴線和臺東線在這裡接起來。出了站就看得到後面的中央山脈。',
+  dongshan: '月台的屋頂像一座長長的瓜棚，整座車站架在半空中。旁邊就是冬山河。',
+  shifen:   '平溪線上最大的車站，一九一八年是為了載煤礦才蓋的。火車貼著老街慢慢開過去，旁邊的人在放天燈。',
+  jingtong: '平溪線的終點，一九二九年的木造站房現在是古蹟。火車開到這裡就不往前了，要原路開回去。'
+};
+
 function stampT(id){ return ((STAMP[id].abs % 720) + 720) % 720; }
-/* 這一局蓋哪一枚：**列車往前一站**。玩什麼都一樣——基本功和旅程都是
-   讓車往前開的方式。按順序走，章冊讀起來才是一趟行程，而不是一堆散章。 */
-function nextStop(){
-  for (var i = 0; i < STAMPS.length; i++){
-    if (!hasStamp(STAMPS[i]) && !isPending(STAMPS[i])) return STAMPS[i];
+/* 這一局蓋哪一枚：**列車往前一站**。
+   旅程有自己的路段（JOURNEY[key].leg），玩兔子就先蓋中部那幾站——
+   這樣「這趟故事走的是哪一段」和「蓋到哪幾枚章」講的才是同一件事。
+   那一段蓋完了就回到整條路線往前走，不會卡住。
+   基本功（售票口、時刻表、剪票口、置物櫃）沒有路段，一律沿著整圈往前。 */
+function freeStop(i){ return !hasStamp(STAMPS[i]) && !isPending(STAMPS[i]); }
+function nextStop(leg){
+  var i, n = STAMPS.length;
+  if (leg){
+    for (i = leg[0]; i <= leg[1]; i++) if (freeStop(i)) return STAMPS[i];
+    /* 這一段蓋滿了就**沿著環島方向繼續往後**。繞回第 0 站的話，
+       只玩兔子的人蓋完中部會跳回臺北，整圈的順序就斷了。 */
+    for (i = leg[1] + 1; i < n; i++) if (freeStop(i)) return STAMPS[i];
   }
+  for (i = 0; i < n; i++) if (freeStop(i)) return STAMPS[i];
   return null;
 }
-function stampOf(){ return nextStop(); }
+function stampOf(){
+  var J = S.story ? JOURNEY[S.story.key] : null;
+  return nextStop(J && J.leg);
+}
 function stampWhen(id){ return dayPart(STAMP[id].abs) + ' ' + words(stampT(id)); }
 
 /* ---------- 存檔 ---------- */
@@ -868,7 +1183,13 @@ var S = {
   seen: [],
   choices: [],
   pair: null,
-  story: null
+  story: null,
+  rush: null,     /* 剪票口這一題 */
+  back: null,     /* 從哪個畫面進的紀念章台 */
+  redo: null,     /* 在章台改了設定，回去要重開那一輪 */
+  gotid: null,    /* 這一輪拿到的是哪一站的章 */
+  rchoices: [],
+  open: null      /* 章冊裡點開的是哪一站 */
 };
 
 var $ = function(id){ return document.getElementById(id); };
@@ -964,6 +1285,9 @@ function wrap(d){ return ((d % 360) + 540) % 360 - 180; }   /* 59→00 跨圈要
    整個模式的鐘就撥不動了——而且畫面看起來完全正常，只是按了沒反應。 */
 function canTurn(){
   if (S.view === 'home') return true;                  /* 首頁的月台大鐘隨時可以撥 */
+  /* 剪票口的第二種問法也是用撥的。漏掉這一行的話，鐘面看起來完全正常，
+     只是按了沒反應——這個坑踩過一次了（劇情模式），寫在同一個地方才不會再踩。 */
+  if (S.view === 'rush') return !!S.rush && S.rush.kind === 'b' && S.phase === 'ask';
   return S.mode === 'set' && S.phase === 'ask';
 }
 
@@ -1137,12 +1461,20 @@ function submit(){
 /* 小孩很容易連點兩下，第二下會把剛出現的評語吃掉。
    所以短暫停用按鈕——而且要讓它「看起來」就是不能按的，
    不要默默丟掉點擊（按得下去卻沒反應更糟）。 */
+var dblN = 0;
 function guardDouble(btn){
-  var g = S.gen;
+  /* 用按鈕自己的號碼，**不要用 S.gen**。
+     紀念章台現在從每個畫面都進得去，進去一趟 S.gen 就 +1，
+     解鎖的計時器就失效了——回來那顆「下一題」永遠按不下去，
+     而且畫面上看不出為什麼。
+     要擋的是「同一顆按鈕被舊計時器提早解鎖」，按鈕號碼就夠了：
+     再呼叫一次會換號，舊的計時器自然不作數。 */
+  var tag = ++dblN;
   btn.disabled = true;
-  /* 世代變了就不要解鎖：那顆按鈕已經是「下一題」的了，
-     提早解鎖等於連點保護失效。新題自己會把它設成可按。 */
-  setTimeout(function(){ if (S.gen === g) btn.disabled = false; }, 450);
+  btn.setAttribute('data-dbl', tag);
+  setTimeout(function(){
+    if (+btn.getAttribute('data-dbl') === tag) btn.disabled = false;
+  }, 450);
 }
 
 /* ---------- 看鐘選時間 ---------- */
@@ -1352,8 +1684,15 @@ function tapCard(i){
     renderCards();
     say('對了！' + words(c.t) + '，' + praiseFace(c.t), true);
     if (P.left === 0){
-      var gf = S.gen;
-      setTimeout(function(){ if (S.gen === gf && S.view === 'pair') finish(); }, 700);
+      /* 最後一對配完的 700ms 內跑去看章冊，本來會整個卡住：
+         牌全配完了、卻進不了結果頁，也拿不到章。
+         人不在配對畫面就先記一筆，回來再結算——不要硬把他從章冊拉走。 */
+      var pf = P.id;
+      setTimeout(function(){
+        if (!S.pair || S.pair.id !== pf) return;
+        if (S.view !== 'pair'){ S.pair.over = true; return; }
+        finish();
+      }, 700);
     }
     return;
   }
@@ -1365,11 +1704,13 @@ function tapCard(i){
   P.lock = true; P.show = [P.sel, i];
   renderCards();
   say(pairHint(a, c), false);
-  var gp = S.gen, pid = P.id;
+  var pid = P.id;
   setTimeout(function(){
     /* 這副牌還在才翻回去。中途切難度、切蓋牌或離開，都會換成新的一副，
-       舊計時器再去重建畫面會把新的一副弄亂。 */
-    if (S.gen !== gp || !S.pair || S.pair.id !== pid) return;
+       舊計時器再去重建畫面會把新的一副弄亂。
+       **只看牌的編號，不要看 S.gen**：進一趟紀念章台 S.gen 就 +1，
+       兩張牌會永遠停在翻開的狀態，整副牌從此按不動。 */
+    if (!S.pair || S.pair.id !== pid) return;
     P.lock = false; P.show = []; P.sel = -1;
     renderCards();
   }, S.sc.cover ? 1400 : 800);
@@ -1401,24 +1742,24 @@ function pairHint(a, c){
    照順序走，背景天色跟著走。差別只在題型。
    q＝題目那一行；info＝資訊面板的抬頭。 */
 var STATION = [
-  {k:'plat',  lo: 330, hi: 400, kind:'next', s:'兔子要去外婆家。',
-   q:'下一班車是幾點', info:'今天的班次'},                              /* 05:30–06:40 */
-  {k:'bench', lo: 420, hi: 480, kind:'wait', s:'兔子坐在長椅上等。',
-   q:'還要等幾分鐘', info:'車開的時間'},                                /* 07:00–08:00 */
-  {k:'train', lo: 510, hi: 580, kind:'when', s:'車開了，窗外的風景在跑。',
-   q:'幾點到站', info:'還要坐多久'},                                    /* 08:30–09:40 */
-  {k:'out',   lo: 600, hi: 660, kind:'wait', s:'到站了，外婆來接。',
-   q:'還要等幾分鐘', info:'外婆說開飯的時間'}                           /* 10:00–11:00 */
+  {k:'plat',  lo: 600, hi: 660, kind:'next', s:'兔子在臺中等車。',
+   q:'下一班車是幾點', info:'今天的班次'},                              /* 10:00–11:00 */
+  {k:'bench', lo: 670, hi: 730, kind:'wait', s:'在追分等著轉車。',
+   q:'還要等幾分鐘', info:'車開的時間'},                                /* 11:10–12:10 */
+  {k:'train', lo: 740, hi: 790, kind:'when', s:'過彰化了，窗外是稻田。',
+   q:'幾點到站', info:'還要坐多久'},                                    /* 12:20–13:10 */
+  {k:'out',   lo: 800, hi: 860, kind:'wait', s:'到集集，外婆來接。',
+   q:'還要等幾分鐘', info:'外婆說開飯的時間'}                           /* 13:20–14:20 */
 ];
 
 var MARKET = [
-  {k:'lamp',  lo:1020, hi:1080, kind:'when', s:'貓頭鷹把攤子的燈點亮了。',
+  {k:'lamp',  lo:1020, hi:1080, kind:'when', s:'貓頭鷹在花蓮點燈了。',
    q:'幾點開賣', info:'再過多久開賣'},                                  /* 17:00–18:00 */
   {k:'grill', lo:1110, hi:1170, kind:'when', s:'第一鍋章魚燒下鍋了。',
    q:'幾點可以拿', info:'章魚燒要烤多久'},                              /* 18:30–19:30 */
   {k:'sign',  lo:1200, hi:1260, kind:'wait', s:'客人問：幾點收攤呀？',
    q:'還有幾分鐘', info:'收攤的時間'},                                  /* 20:00–21:00 */
-  {k:'pack',  lo:1290, hi:1350, kind:'wait', s:'最後一鍋下鍋了。',
+  {k:'pack',  lo:1290, hi:1350, kind:'wait', s:'最後一鍋，收完回菁桐。',
    q:'還要等幾分鐘', info:'最後一鍋烤好的時間'}                         /* 21:30–22:30 */
 ];
 
@@ -1427,34 +1768,44 @@ var MARKET = [
    但一整趟四關都問同一件事會膩，所以中間放了 when（幾點會到）
    和 back（最晚幾點要出發）——back 是唯一要往回算的，也是最難的一關。 */
 var QUEST = [
-  {k:'map',    lo: 780, hi: 840, kind:'wait', s:'山洞的石門會關起來。',
+  {k:'map',    lo: 780, hi: 840, kind:'wait', s:'嘉義的山洞會關門。',
    q:'還有幾分鐘', info:'石門關起來的時間'},                            /* 13:00–14:00 */
-  {k:'bridge', lo: 870, hi: 930, kind:'when', s:'前面是一座吊橋。',
-   q:'幾點走到對岸', info:'走過吊橋要多久'},                            /* 14:30–15:30 */
-  {k:'cave',   lo: 960, hi:1020, kind:'back', s:'到山洞口了。',
-   q:'最晚幾點要進去', info:'石門關起來的時間', info2:'進去拿到寶藏要多久'},  /* 16:00–17:00 */
-  {k:'home',   lo:1050, hi:1110, kind:'wait', s:'拿到寶藏了，天快黑了。',
-   q:'還有幾分鐘', info:'天黑的時間'}                                   /* 17:30–18:30 */
+  {k:'bridge', lo: 860, hi: 920, kind:'when', s:'過臺南，前面是吊橋。',
+   q:'幾點走到對岸', info:'走過吊橋要多久'},                            /* 14:20–15:20 */
+  {k:'cave',   lo: 940, hi:1000, kind:'back', s:'到山洞口，遠遠是高雄。',
+   q:'最晚幾點要進去', info:'石門關起來的時間', info2:'進去拿到寶藏要多久'},  /* 15:40–16:40 */
+  {k:'home',   lo:1020, hi:1080, kind:'wait', s:'拿到寶藏，要趕到枋寮。',
+   q:'還有幾分鐘', info:'最後一班車開的時間'}                           /* 17:00–18:00 */
 ];
 
+/* 小熊住在北部。前面四站是早上那班北上的車（臺北→三義），
+   後面兩站是晚上回到家。一天本來就會從早排到晚——
+   綁路段綁的是「這趟拿哪一段的章」，不是把故事砍成半天。 */
 var DAY = [
-  {k:'wake',  lo: 360, hi: 450, kind:'set',  s:'小熊該起床了。'},        /* 06:00–07:30 */
-  {k:'bag',   lo: 420, hi: 480, kind:'read', s:'小熊出門上學了。'},      /* 07:00–08:00 */
-  {k:'bowl',  lo: 690, hi: 750, kind:'set',  s:'午餐時間到了。'},        /* 11:30–12:30 */
-  {k:'ball',  lo: 900, hi: 990, kind:'read', s:'下午，小熊去社團。'},    /* 15:00–16:30 */
-  {k:'bath',  lo:1110, hi:1200, kind:'set',  s:'晚上，小熊要洗澡了。'},  /* 18:30–20:00 */
-  {k:'moon',  lo:1230, hi:1290, kind:'read', s:'小熊要睡覺了。'}         /* 20:30–21:30 */
+  {k:'wake',  lo: 360, hi: 420, kind:'set',  s:'小熊在臺北醒過來。'},      /* 06:00–07:00 */
+  {k:'bag',   lo: 430, hi: 480, kind:'read', s:'小熊在板橋上車。'},        /* 07:10–08:00 */
+  {k:'bowl',  lo: 490, hi: 540, kind:'set',  s:'過新竹了，打開早餐。'},/* 08:10–09:00 */
+  {k:'ball',  lo: 550, hi: 610, kind:'read', s:'到三義，下車跑一跑。'},/* 09:10–10:10 */
+  {k:'bath',  lo:1110, hi:1200, kind:'set',  s:'回到臺北，要洗澡了。'},/* 18:30–20:00 */
+  {k:'moon',  lo:1230, hi:1290, kind:'read', s:'小熊要睡覺了。'}               /* 20:30–21:30 */
 ];
 
+/* 四趟旅程 ＝ 環島一圈的四段。
+   leg 是這一段在 STAMPS 裡的頭尾：玩哪一趟，就先蓋那一段的章（見 nextStop）。
+   where 印在結果畫面上，讓小孩知道剛剛走的是哪一段。 */
 var JOURNEY = {
-  day:     {title:'小熊的一天',     stops: DAY,     unit:'站', vb:'讀',
+  day:     {title:'小熊的一天',     stops: DAY,     unit:'站', vb:'讀', leg:[0, 6],
+            where:'這一趟走北部，臺北到三義。',
             doneh:'一天走完了',     again:'再陪小熊一天'},
-  station: {title:'兔子的小火車站', stops: STATION, unit:'站', vb:'算',
+  station: {title:'兔子的小火車站', stops: STATION, unit:'站', vb:'算', leg:[7, 13],
+            where:'這一趟走中部，臺中到斗六。',
             doneh:'到外婆家了',     again:'再搭一次車'},
-  market:  {title:'貓頭鷹的夜市',   stops: MARKET,  unit:'攤', vb:'算',
-            doneh:'攤子收完了',     again:'再擺一次攤'},
-  quest:   {title:'小狐狸的尋寶圖', stops: QUEST,   unit:'關', vb:'算',
-            doneh:'寶藏拿到了',     again:'再去找一次'}
+  quest:   {title:'小狐狸的尋寶圖', stops: QUEST,   unit:'關', vb:'算', leg:[14, 19],
+            where:'這一趟走南部，嘉義到枋寮。',
+            doneh:'寶藏拿到了',     again:'再去找一次'},
+  market:  {title:'貓頭鷹的夜市',   stops: MARKET,  unit:'攤', vb:'算', leg:[20, 26],
+            where:'這一趟走東部，多良到菁桐。',
+            doneh:'攤子收完了',     again:'再擺一次攤'}
 };
 /* 結果的時間表只印 12 小時讀數的話，12 點 30 分下一列接 4 點 10 分，看起來像倒退。
    回顧一天的順序時，上午下午要標出來。 */
@@ -1651,30 +2002,54 @@ function renderGap(){
   $('gchoices').innerHTML = h;
 }
 
-/* 提示教的是「先走到整點」這個方法，不是直接報答案 */
+/* 提示教的是「先走到整點」這個方法，不是直接報答案。
+   這三段 gap 和剪票口都要用，所以抽成獨立的函式——
+   同一句提示在兩個遊戲裡說法不一樣的話，學到的方法就斷了。 */
+/* 從現在數到某個時刻，要數幾分鐘 */
+function waitHint(now, dur, ansAbs){
+  var m1 = minOf(now), toHour = (60 - m1) % 60, nh = dial((hourOf(now) + 1) % 12);
+  /* 整整幾個鐘頭：長針繞回同一個地方。講「長針從 0 分走到 0 分」
+     小孩會以為不用走。整點難度每一題都長這樣，不能漏。 */
+  if (dur % 60 === 0)
+    return '慢慢來，整整 ' + (dur / 60) + ' 個鐘頭：長針繞 ' + (dur / 60) +
+           ' 圈回到原來的地方，短針往前走 ' + (dur / 60) + ' 個數字。';
+  if (toHour === 0 || dur <= toHour)
+    return '慢慢來，長針從 ' + m1 + ' 分走到 ' + minOf(ansAbs) + ' 分，一格一格數過去。';
+  return '慢慢來，先數到整點：' + words(((now % 720) + 720) % 720) + ' 到 ' + nh + ' 點，是 ' +
+         toHour + ' 分。再從 ' + nh + ' 點數到 ' + words(ansAbs % 720) + '。兩段加起來。';
+}
+/* 從某個時刻往回退幾分鐘，是幾點 */
+function backHint(lim, dur){
+  var lm = minOf(lim), lh = dial(hourOf(((lim % 720) + 720) % 720));
+  if (dur % 60 === 0)
+    return '慢慢來，整整 ' + (dur / 60) + ' 個鐘頭：長針停在原來的地方，' +
+           '短針往回退 ' + (dur / 60) + ' 個數字。';
+  if (lm === 0 || dur <= lm)
+    return '慢慢來，從 ' + words(((lim % 720) + 720) % 720) + ' 往回退 ' + dur + ' 分，長針往回走。';
+  /* 「剩下的幾分再往前一個鐘頭退」繞口，小孩容易多退一個鐘頭。
+     改成兩步都講「退到幾點」：先退到整點，再從那裡往回數。 */
+  return '慢慢來，往回退要分兩段：先從 ' + words(((lim % 720) + 720) % 720) + ' 退到 ' + lh +
+         ' 點整，退了 ' + lm + ' 分。剩下的 ' + (dur - lm) + ' 分，再從 ' + lh + ' 點往回數。';
+}
+/* 從現在往前走幾分鐘，是幾點 */
+function whenHint(now, dur, ans){
+  var m1 = minOf(now), toHour = (60 - m1) % 60, nh = dial((hourOf(now) + 1) % 12);
+  if (dur % 60 === 0)
+    return '慢慢來，整整 ' + (dur / 60) + ' 個鐘頭：長針繞 ' + (dur / 60) +
+           ' 圈回到原來的地方，短針往前走 ' + (dur / 60) + ' 個數字。';
+  if (toHour === 0 || dur <= toHour)
+    return '慢慢來，長針從 ' + m1 + ' 分再往前走 ' + dur + ' 分，短針還在同一個數字附近。';
+  return '慢慢來，先走到整點：' + words(((now % 720) + 720) % 720) + ' 再過 ' + toHour +
+         ' 分就是 ' + nh + ' 點。剩下的 ' + (dur - toHour) + ' 分再往下走。';
+}
 function gapHint(){
   var s = S.story.stops[S.story.i], q = s.q, now = s.abs;
   if (q.kind === 'next')
     return '慢慢來，先看鐘面現在幾點，再從上面往下看。第一班比現在晚的車就是要搭的那一班——' +
            '有一班已經開走了。';
-  if (q.kind === 'back'){
-    var lm = minOf(q.lim), lh = dial(hourOf(q.lim % 720));
-    if (lm === 0 || q.dur <= lm)
-      return '慢慢來，從 ' + words(q.lim % 720) + ' 往回退 ' + q.dur + ' 分，長針往回走。';
-    return '慢慢來，往回退要分兩段：先從 ' + words(q.lim % 720) + ' 退到 ' + lh + ' 點整，是 ' +
-           lm + ' 分。剩下的 ' + (q.dur - lm) + ' 分再往前一個鐘頭退。';
-  }
-  var m1 = minOf(now), toHour = (60 - m1) % 60, nh = dial((hourOf(now) + 1) % 12);
-  if (q.kind === 'wait'){
-    if (toHour === 0 || q.dur <= toHour)
-      return '慢慢來，長針從 ' + m1 + ' 分走到 ' + minOf(q.ansAbs) + ' 分，一格一格數過去。';
-    return '慢慢來，先數到整點：' + words(((now % 720) + 720) % 720) + ' 到 ' + nh + ' 點，是 ' +
-           toHour + ' 分。再從 ' + nh + ' 點數到 ' + words(q.ansAbs % 720) + '。兩段加起來。';
-  }
-  if (toHour === 0 || q.dur <= toHour)
-    return '慢慢來，長針從 ' + m1 + ' 分再往前走 ' + q.dur + ' 分，短針還在同一個數字附近。';
-  return '慢慢來，先走到整點：' + words(((now % 720) + 720) % 720) + ' 再過 ' + toHour +
-         ' 分就是 ' + nh + ' 點。剩下的 ' + (q.dur - toHour) + ' 分再往下走。';
+  if (q.kind === 'back') return backHint(q.lim, q.dur);
+  if (q.kind === 'wait') return waitHint(now, q.dur, q.ansAbs);
+  return whenHint(now, q.dur, q.ans);
 }
 
 function gchoose(i){
@@ -1697,6 +2072,175 @@ function gchoose(i){
   S.gstate[i] = 'bad';
   renderGap();
   say(gapHint(), false);
+}
+
+/* ---------- 剪票口：趕火車 ----------
+   同一件事，正著問一次、反著問一次：
+     A「還有幾分鐘要到車站」 鐘面＝現在，票上印著開車時間。用選的。
+     B「現在幾點」           票上印著開車時間和「還有幾分鐘」。用撥的。
+   B 要往回算，比 A 難，所以**第一題一定是 A**：先把方向做對一次，再反過來問。
+   兩種輪流出，一輪五題剛好 A B A B A。
+
+   為什麼 B 要用撥的而不是用選的：往回算最常見的錯是「加反了」，
+   選項裡放一個加反的誘答，他選錯只知道「不是這個」；
+   自己把針撥到那裡，手會記得長針是往回轉的。 */
+/* 車種和目的地不可以各抽各的，會印出「高鐵開往十分車站」這種不存在的票——
+   而且多良的章上自己寫著「火車現在不停這一站了」，兩個畫面會打架。
+   規則很簡單：
+     fast 的車種只開往 LOOP 裡標了 fast 的大站（自強、莒光、區間快有停）。
+     其他車種哪裡都去，但一律**排除已經廢站的多良**。
+   票上不放高鐵：這是一張台鐵的票，章冊收的也是台鐵的站。
+   高鐵留在背景那一層跑。 */
+var TRAINKIND = [
+  {n:'自強號',  fast:1}, {n:'莒光號', fast:1}, {n:'區間快車', fast:1},
+  {n:'區間車'}, {n:'觀光列車'}
+];
+function rushTo(kind){
+  var pool = [], i, st;
+  for (i = 0; i < STAMPS.length; i++){
+    st = STAMP[STAMPS[i]];
+    if (st.closed) continue;
+    if (kind.fast && !st.fast) continue;
+    pool.push(STAMPS[i]);
+  }
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function rushChoices(r){
+  var c = [], i;
+  function add(v){
+    if (v === r.dur || v <= 0 || v > 240) return;
+    for (i = 0; i < c.length; i++) if (c[i] === v) return;
+    c.push(v);
+  }
+  /* 每個誘答都對應一種真的會發生的誤解，跟經過時間那一關同一套 */
+  var m1 = minOf(r.now), m2 = minOf(r.dep);
+  add(60 - r.dur);                              /* 從後面往回數 */
+  if (m1 !== m2) add(Math.abs(m2 - m1));        /* 跨過整點時只把分針相減 */
+  add(r.dur + 60); add(r.dur - 60);             /* 多算／少算一個鐘頭 */
+  add(r.dur + gapStep()); add(r.dur - gapStep());
+  shuffle(c);
+  var fs = Math.min(gapStep(), 15);
+  for (var k = 1; c.length < 3 && k < 20; k++){ add(r.dur + k * fs); add(r.dur - k * fs); }
+  c = c.slice(0, 3); c.push(r.dur);
+  return shuffle(c);
+}
+
+function makeRush(){
+  endDrag();
+  var kind = (S.n % 2 === 0) ? 'a' : 'b';
+  /* 整點難度 gapDur() 只會回傳 60，一輪三題 A 全部選 60 就過了。
+     那個難度本來就只有整點，所以改成一兩個鐘頭，答案才會變。 */
+  var dur = (gapStep() === 60) ? 60 * (1 + Math.floor(Math.random() * 2)) : gapDur(60);
+  var dep = randTime();
+  var now = ((dep - dur) % 720 + 720) % 720;
+  var tk = TRAINKIND[Math.floor(Math.random() * TRAINKIND.length)];
+  S.rush = {
+    kind: kind, dep: dep, dur: dur, now: now,
+    to: rushTo(tk), tk: tk.n,
+    state: []
+  };
+  S.target = kind === 'a' ? dur : now;
+  S.used = false; S.phase = 'ask'; S.sel = 'm';
+  if (kind === 'a'){
+    S.t = now;
+    S.rchoices = rushChoices(S.rush);
+  } else {
+    /* 起始鐘面不要離答案太近，不然轉兩格就到了 */
+    var off;
+    do { off = randTime(); } while (circ(off, now) < 90);
+    S.t = off;
+    S.rchoices = [];
+  }
+  renderRush();
+  say(kind === 'a'
+      ? '從鐘面上的時間，數到火車開的時候。'
+      : '從開車時間往回數，撥出現在幾點。', false);
+  paint();
+}
+
+function renderRush(){
+  var r = S.rush, h, i;
+  $('ucount').textContent = (S.n + 1) + ' / ' + S.total;
+  /* 不要寫「還有幾分鐘要到車站」：票上只有開車時間，沒有到站時間，
+     也沒有從家裡走到車站要多久——照字面讀，那一題缺條件。 */
+  $('ulead').textContent = r.kind === 'a' ? '離開車還有幾分鐘' : '現在幾點';
+  h = '<span class="kind">' + r.tk + '</span><span class="to">開往 ' + STAMP[r.to].n + '</span>' +
+      '<span class="row"><span class="cell"><span class="ttl">開車時間</span>' +
+      '<span class="big">' + timeHTML(r.dep) + '</span></span>';
+  if (r.kind === 'b')
+    h += '<span class="cell"><span class="ttl">離開車還有</span>' +
+         '<span class="big">' + r.dur + '<i>分鐘</i></span></span>';
+  $('uticket').innerHTML = h + '</span><i class="pun"></i>';
+
+  /* A 用選的、B 用撥的：兩套輸入不可以同時出現在畫面上。 */
+  var turn = (r.kind === 'b');
+  $('v-rush').classList.toggle('turn', turn);
+  $('slot-tune-rush').classList.toggle('hide', !turn);
+  $('uchoices').classList.toggle('hide', turn);
+  $('ugobtn').classList.toggle('hide', !turn);
+  $('unextbtn').classList.add('hide');
+  $('unextbtn').disabled = false;
+  $('uhintbtn').classList.remove('hide');
+  if (turn){
+    $('uchoices').innerHTML = '';
+    $('ugobtn').textContent = '好了';
+    $('ugobtn').disabled = false;
+    return;
+  }
+  h = '';
+  for (i = 0; i < S.rchoices.length; i++){
+    var g = r.state[i];
+    h += '<button class="pick' + (g === 'bad' ? ' bad' : '') + (g === 'win' ? ' good' : '') +
+         '" data-ri="' + i + '">' + durHTML(S.rchoices[i]) + '</button>';
+  }
+  $('uchoices').innerHTML = h;
+}
+
+function rushHint(){
+  var r = S.rush;
+  return r.kind === 'a' ? waitHint(r.now, r.dur, r.dep) : backHint(r.dep, r.dur);
+}
+
+function rushWin(){
+  var r = S.rush;
+  S.phase = 'ok';
+  if (!S.used && !S.sc.read) S.solo++;
+  $('uhintbtn').classList.add('hide');
+  $('ugobtn').classList.add('hide');
+  $('unextbtn').classList.remove('hide');
+  $('unextbtn').textContent = S.n + 1 >= S.total ? '看結果' : '下一題';
+  guardDouble($('unextbtn'));
+  say(r.kind === 'a'
+      ? '對了！離開車還有 ' + durWords(r.dur) + '，趕得上。'
+      : '對了！現在是 ' + words(r.now) + '，再 ' + durWords(r.dur) + ' 車就開了。', true);
+}
+
+function rchoose(i){
+  if (S.phase !== 'ask' || !S.rush || S.rush.kind !== 'a') return;
+  var r = S.rush;
+  if (r.state[i]) return;
+  if (S.rchoices[i] === r.dur){ r.state[i] = 'win'; renderRush(); rushWin(); return; }
+  S.used = true;
+  r.state[i] = 'bad';
+  renderRush();
+  say(rushHint(), false);
+}
+
+/* B 的「好了」。跟售票口同一條路：撥對了才過，撥錯了給一句照著做的提示。 */
+function rushSubmit(){
+  endDrag();
+  if (S.phase === 'ok') return rushNext();
+  if (S.t === S.rush.now){ paint(); rushWin(); return; }
+  S.used = true;
+  say(rushHint(), false);
+  $('ugobtn').textContent = '撥好了';
+}
+
+function rushNext(){
+  S.n++;
+  if (S.n >= S.total) return finish();
+  makeRush();
 }
 
 /* ---------- 月台大鐘與紀念章 ---------- */
@@ -1785,9 +2329,17 @@ function paintBook(inkId){
   for (i = 0; i < STAMPS.length; i++){
     var id = STAMPS[i], st = STAMP[id], no = '<span class="no">' + st.no + '</span>';
     if (hasStamp(id)){
-      h += '<li>' + markSVG(id, true, id === inkId) +
+      /* 蓋好的章整列是一顆按鈕，點開看那一站的兩句話。
+         **還沒蓋到的站不給點**：那兩句話也是獎勵的一部分，
+         先走到那一站才讀得到。 */
+      var op = (S.open === id);
+      h += '<li class="got' + (op ? ' open' : '') + '">' +
+           '<button class="stampbtn" data-info="' + id + '" aria-expanded="' +
+           (op ? 'true' : 'false') + '">' +
+           markSVG(id, true, id === inkId) +
            '<span><span class="nm">' + st.n + '</span>' +
-           '<span class="tm">' + stampWhen(id) + '</span></span>' + no + '</li>';
+           '<span class="tm">' + stampWhen(id) + '</span></span>' + no + '</button>' +
+           '<p class="about">' + (ABOUT[id] || '') + '</p></li>';
     } else if (isPending(id)){
       /* 拿到了但還沒蓋。整列就是那顆印章，按下去才算數。 */
       h += '<li class="pend"><button class="stampbtn" data-stamp="' + id + '">' +
@@ -1800,20 +2352,40 @@ function paintBook(inkId){
     }
   }
   $('booklist').innerHTML = h;
+  paintPill();
   $('bookintro').textContent = pend
     ? '有 ' + pend + ' 張章還沒蓋。按下去，大鐘才認得那個時刻。'
     : (got ? '章上印著一個時刻。回大廳把大鐘撥到那個時刻，就看得到那一站。'
            : '從臺北出發，繞臺灣一圈。玩完一輪，車就往前一站。');
-  /* 首頁那顆按鈕的副標。位子很小，話要短。 */
-  $('bookn').textContent = pend ? pend + ' 張要蓋'
-                                : (got ? got + ' / ' + STAMPS.length : '蓋章');
-  $('bookn').classList.toggle('call', pend > 0);
   /* 不要在蓋到第一枚之後就把這行收掉。小孩走完一趟回到首頁，
      面對的是一座還寫著「大廳」的鐘——結果畫面講過的話他未必記得，
      而入口卡片要捲到第四張才看得到。首頁本來就只有這一條灰字，留著不佔位子。 */
   $('platnote').textContent = got
     ? '把大鐘撥到章上的時刻，就看得到那一站'
     : '蓋到車站的章，就能用大廳的大鐘找到那一站';
+}
+
+/* 右上角那顆。位子很小，話要短，而且**每個畫面都看得到**——
+   小孩不用先回首頁才知道自己蓋到幾張、有沒有章在等。 */
+function paintPill(){
+  var got = stampCount(), pend = SAVE.pending.length;
+  $('bookn').textContent = pend ? pend + ' 張要蓋'
+                                : (got ? got + ' / ' + STAMPS.length : '蓋章');
+  $('bookbtn').classList.toggle('call', pend > 0);
+}
+
+/* 點開那一站的兩句話。一次只開一列：27 列全部攤開的話，
+   要找「剛蓋到的那一枚」得捲很久。 */
+function doInfo(btn){
+  var id = btn.getAttribute('data-info');
+  var want = (S.open === id) ? null : id, i;
+  S.open = want;
+  var rows = $('booklist').querySelectorAll('[data-info]');
+  for (i = 0; i < rows.length; i++){
+    var on = rows[i].getAttribute('data-info') === want;
+    rows[i].parentNode.classList.toggle('open', on);
+    rows[i].setAttribute('aria-expanded', on ? 'true' : 'false');
+  }
 }
 
 /* 一天的天色。m 是從半夜零點算起的分鐘，兩個相鄰時刻之間做線性補間。
@@ -2781,16 +3353,26 @@ function finish(){
     $('daylist').innerHTML = h;
     $('daylist').classList.remove('hide');
     $('doneh').textContent = J.doneh;
-    $('donemsg').textContent = st.solo >= st.stops.length
+    $('donemsg').textContent = J.where + (st.solo >= st.stops.length
       ? '每一' + J.unit + '都是自己' + J.vb + '出來的。'
       : (st.solo > 0 ? '有 ' + st.solo + ' ' + J.unit + '是自己' + J.vb +
                        '出來的，其他' + J.unit + '看了提示也到了。'
-                     : '每一' + J.unit + '都到了。');
+                     : '每一' + J.unit + '都到了。'));
     $('againbtn').textContent = J.again;
     showStamp();
     go('done');
     paintSky(st.stops[st.stops.length - 1].q.ansAbs);  /* 結果畫面停在最後那個時刻的天色 */
     return;
+  }
+  if (S.mode === 'rush'){
+    $('doneh').textContent = '五班車都趕上了';
+    $('donemsg').textContent = S.solo >= S.total
+      ? '五題都是自己算出來的。'
+      : (S.solo > 0 ? '有 ' + S.solo + ' 題是自己算出來的，其他題看了提示也算到了。'
+                    : '每一題都算到了。');
+    $('againbtn').textContent = '再趕一次';
+    showStamp();
+    return go('done');
   }
   if (S.mode === 'pair'){
     $('doneh').textContent = '全部配成對了';
@@ -2816,8 +3398,21 @@ function finish(){
 /* 結果畫面只說「拿到一張章」，章還沒蓋下去。
    要走到紀念章台自己按一下，大鐘才認得那個時刻。
    自動蓋掉的話，「蓋章」就只是一行通知，手上什麼事都沒發生。 */
+/* 把結果畫面那一行重畫一次。**不重新挑站**——再呼叫一次 showStamp()
+   會重新 stampOf()，有機會多發一枚章出去。 */
+function paintGot(){
+  var id = S.gotid;
+  if (!id) return;
+  var got = hasStamp(id);
+  $('gotstamp').innerHTML = markSVG(id, got) + '<span>' + (got
+    ? '「' + STAMP[id].n + '」蓋好了。回大廳把大鐘撥到 ' + stampWhen(id) + '，就看得到。'
+    : '「' + STAMP[id].n + '」的章還在紀念章台等你蓋下去。') + '</span>';
+  $('gotstamp').classList.remove('hide');
+}
+
 function showStamp(){
   var id = stampOf();
+  S.gotid = id;
   if (!id){
     /* 27 站都蓋完了。不要就這樣沉默，那會像壞掉。 */
     $('gotstamp').innerHTML = '<span>整座島都繞完了。想再走一次，' +
@@ -2836,10 +3431,11 @@ function showStamp(){
 }
 
 /* ---------- 換畫面 ---------- */
-var VIEWS = ['home', 'book', 'set', 'read', 'gap', 'pair', 'done'];
+var VIEWS = ['home', 'book', 'set', 'read', 'gap', 'rush', 'pair', 'done'];
 /* 每個遊戲都是站裡的一個地方。旅程的標題還是故事名
    （go() 會用 S.story.key 蓋過去），進去之後就是「小熊的一天」。 */
 var TITLES = {home:'滴答小站', book:'紀念章台', set:'售票口', read:'時刻表', pair:'置物櫃',
+              rush:'剪票口',
               day:'小熊的一天', station:'兔子的小火車站', market:'貓頭鷹的夜市',
               quest:'小狐狸的尋寶圖', done:'玩完了'};
 
@@ -2849,14 +3445,23 @@ function go(v, keep){
   S.gen++;
   S.view = v;
   for (var i = 0; i < VIEWS.length; i++) $('v-' + VIEWS[i]).classList.toggle('hide', VIEWS[i] !== v);
-  var tv = S.story ? S.story.key : (v === 'done' ? S.mode : v);
+  /* 章台和大廳有自己的名字，不跟著故事走。
+     少了這一行的話，旅程中途進章台，標題還寫著「小熊的一天」。 */
+  var tv = (v === 'book' || v === 'home') ? v
+         : S.story ? S.story.key : (v === 'done' ? S.mode : v);
   $('title').textContent = TITLES[tv] || TITLES.home;
   $('homebtn').classList.toggle('ph', v === 'home');
   /* 大時鐘、那句灰字、小熊的情境條都只有一份，搬到這個畫面的槽裡 */
-  var cs = $('slot-clock-' + v), ns = $('slot-note-' + v), ss = $('slot-scene-' + v);
+  var cs = $('slot-clock-' + v), ns = $('slot-note-' + v), ss = $('slot-scene-' + v),
+      us = $('slot-tune-' + v);
   if (cs) cs.appendChild($('clockhost'));
   if (ns) ns.appendChild($('note'));
   if (ss) ss.appendChild($('scene'));
+  if (us) us.appendChild($('tune'));
+  /* 右上角那顆在紀念章台自己這一頁要收起來——人已經站在章台前面了。
+     用 visibility 不用 display：留著位子，標題才不會在進出章台時左右跳。 */
+  $('bookbtn').classList.toggle('ph', v === 'book');
+  paintPill();
   $('scene').classList.toggle('hide', !S.story || !ss);
   if (!S.story) paintSky(null);
   if (v === 'book') paintBook();
@@ -2869,13 +3474,22 @@ function go(v, keep){
     $('sky').style.opacity = 1;
     $('orb').style.opacity = '';
   }
+  /* 結果畫面的那張章要跟著存檔重畫：在章台蓋完再回來，
+     不可以還掛著空章和「去把章蓋下來」。 */
+  if (v === 'done') paintGot();
+  /* 最後一對配完的 700ms 內跑去看章冊，結算被延到回來的時候。 */
+  if (v === 'pair' && S.pair && S.pair.over){
+    S.pair.over = false;
+    setTimeout(function(){ if (S.view === 'pair') finish(); }, 0);
+  }
   /* keep＝劇情模式自己在 set / read 之間走，不可以把進度重設掉 */
-  if (!keep && (v === 'set' || v === 'read' || v === 'pair')){
+  if (!keep && (v === 'set' || v === 'read' || v === 'pair' || v === 'rush')){
     S.story = null;
     S.mode = v; S.n = 0; S.solo = 0; S.seen = []; S.target = -1; S.total = 5;
     if (v === 'set') makeQ();
     if (v === 'read') makeRead();
     if (v === 'pair') makePair();
+    if (v === 'rush') makeRush();
   }
 }
 
@@ -2886,25 +3500,46 @@ function restart(){
 
 /* ---------- 事件分派 ---------- */
 document.addEventListener('click', function(ev){
-  var el = ev.target.closest('[data-act],[data-set],[data-tog],[data-go],[data-ci],[data-gi],[data-pi],[data-stamp]');
+  var el = ev.target.closest('[data-act],[data-set],[data-tog],[data-go],[data-ci],[data-gi],[data-ri],[data-pi],[data-stamp],[data-info]');
   if (!el) return;
-  if (el.dataset.go) return go(el.dataset.go);
+  if (el.dataset.go){
+    /* 從哪裡進章台，就回哪裡去。右上角那顆每個畫面都按得到，
+       一律回首頁的話，看一眼章等於把整趟旅程丟掉。 */
+    if (el.dataset.go === 'book' && S.view !== 'book') S.back = S.view;
+    return go(el.dataset.go);
+  }
   if (el.dataset.stamp) return doStamp(el);
+  if (el.dataset.info) return doInfo(el);
   if (el.dataset.ci !== undefined) return choose(+el.dataset.ci);
   if (el.dataset.gi !== undefined) return gchoose(+el.dataset.gi);
+  if (el.dataset.ri !== undefined) return rchoose(+el.dataset.ri);
   if (el.dataset.pi !== undefined) return tapCard(+el.dataset.pi);
   var act = el.dataset.act;
-  if (act === 'home'){ S.story = null; paintSky(null); return go('home'); }
+  if (act === 'home'){
+    if (S.view === 'book' && S.back && S.back !== 'home'){
+      var bk = S.back; S.back = null;
+      if (S.redo){
+        /* 剛剛在章台改了難度或蓋牌，那一題不能原樣留著 */
+        S.redo = false;
+        if (S.story) return startStory(S.story.key);
+        if (bk !== 'done') return go(bk);        /* 不帶 keep：用新設定重開這一輪 */
+      }
+      return go(bk, true);                       /* keep：不可以把那一題重設掉 */
+    }
+    S.back = null; S.redo = false; S.story = null; paintSky(null); return go('home');
+  }
   if (act === 'm+') return nudge('m', 1);
   if (act === 'm-') return nudge('m', -1);
   if (act === 'h+') return nudge('h', 1);
   if (act === 'h-') return nudge('h', -1);
-  if (act === 'go') return submit();
+  if (act === 'go') return S.view === 'rush' ? rushSubmit() : submit();
   if (act === 'hint'){
     S.used = true;
-    return say(S.view === 'gap' ? gapHint() : hint(), false);
+    return say(S.view === 'gap' ? gapHint()
+             : S.view === 'rush' ? rushHint() : hint(), false);
   }
   if (act === 'next'){
+    if (S.view === 'rush') return rushNext();
     if (S.story) return stopNext();
     S.n++;
     if (S.n >= S.total) return finish();
@@ -2915,14 +3550,23 @@ document.addEventListener('click', function(ev){
     endDrag();
     S.step = +el.dataset.v;
     chips();
+    /* 在紀念章台改難度：**當場不重開**，重開等於把人踢出章台。
+       記一筆，等他按「回去」再重開那一題。
+       不重開也不行：那一題是用舊難度出的，撥一下走的格數變了，
+       答案可能永遠撥不到，而且畫面上完全看不出為什麼。 */
+    if (S.view === 'book'){ S.redo = true; return; }
     if (S.story) return startStory(S.story.key);  /* 難度一換，整趟重來 */
-    if (S.view === 'done' || S.view === 'home' || S.view === 'book') return;
+    if (S.view === 'done' || S.view === 'home') return;
     return go(S.view);                           /* 難度一換就重開這一輪 */
   }
   if (el.dataset.tog){
     S.sc[el.dataset.tog] = !S.sc[el.dataset.tog];
     chips();
-    if (el.dataset.tog === 'cover' && S.view === 'pair') return makePair();
+    if (el.dataset.tog === 'cover'){
+      if (S.view === 'pair') return makePair();
+      /* 在章台切蓋牌：回去才重發牌，理由同上。 */
+      if (S.view === 'book') S.redo = true;
+    }
     return paint();
   }
 });
